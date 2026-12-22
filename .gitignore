@@ -1,0 +1,51 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Local hackathon research & GRID license protection (never commit)
+*.jsonl.zst
+*.zst
+*.jsonl
+stl-hackathon-2026-grid-starter/
+raw_data/
+val/
+lol/
+val-ability-supplements/
+meta/
+.env
+.env.*
+grid_schema_verified.md
+cloud9_devpost_full_reference.md
+cloud9_gap_fill.md
+cloud9_rulings_and_2025.md
+KIRO-CHAT-HANDOFF-*.md
+!.idea/
+!.idea/**
+!.air/
+!.air/**
+.idea/workspace.xml
+.idea/shelf/
+# Locally derived data and reference records (never commit)
+local-data/
+dist-pages/

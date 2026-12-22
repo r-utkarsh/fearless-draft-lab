@@ -1,0 +1,29 @@
+.workspace-mode { margin-top: 16px; flex-wrap: wrap; }
+.manual-settings, .manual-game-head, .manual-bans, .manual-pick { display: grid; gap: 10px; align-items: end; }
+.manual-settings {
+  border: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+}
+.manual-setup label, .manual-entry label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: .8rem; }
+.manual-roles { margin-top: 14px; }
+.manual-roles summary { color: var(--accent); cursor: pointer; font-size: .85rem; }
+.manual-roles .ledger-columns { margin-top: 10px; }
+.manual-roles label + label { margin-top: 7px; }
+.manual-game-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.manual-game-controls button[aria-pressed='true'] { color: var(--selected-ink); background: var(--selected); border-color: var(--ready-line); }
+.manual-game-head { grid-template-columns: minmax(0, 290px) auto; justify-content: space-between; margin-block: 14px; }
+.manual-team { min-width: 0; }
+.manual-bans { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.manual-pick { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; margin-top: 10px; }
+.manual-field-error { margin-top: 4px; color: var(--danger); font-size: .75rem; }
+.manual-entry input[aria-invalid='true'] { border-color: var(--danger); }
+.manual-status { margin-top: 12px; }
+
+@media (max-width: 460px) {
+  .manual-game-head { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  .manual-bans, .manual-pick { grid-template-columns: minmax(0, 1fr); }
+  .manual-pick { border-top: 1px solid var(--line); padding-top: 8px; }
+  .manual-setup .editor-actions, .manual-entry .editor-actions { align-items: flex-start; }
+}
