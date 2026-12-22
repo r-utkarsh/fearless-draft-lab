@@ -120,6 +120,12 @@ export function ledgerFromInput(input: WorkspaceInput, options: LedgerOptions = 
   }, { ...input.ledgerOptions, ...options });
 }
 
+function mapSides(teams: MetaTeam[] | undefined): { blue: string; red: string } | undefined {
+  const blue = teams?.find((team) => team.side === 'blue');
+  const red = teams?.find((team) => team.side === 'red');
+  return blue && red ? { blue: blue.name, red: red.name } : undefined;
+}
+
 export function compareFromInput(request: CompareRequest, input: WorkspaceInput): PlanComparison | RecordedComparison {
   const { blind } = input;
   const history = (name: string) => input.planHistories.find((player) => playerKey(player.player) === playerKey(name));
@@ -157,7 +163,7 @@ export function compareFromInput(request: CompareRequest, input: WorkspaceInput)
       ledger,
       edit: editInfo && { originalChampion: editInfo.original.champion, locks: editInfo.locked, freed: editInfo.freed.map((source) => source.champion) },
       earlierActionsChecked: scenario.replay.actionsChecked,
-      opponentFirstPick: input.targetSides?.some((team) => team.id === input.opponent.id && team.side === 'blue') ?? false,
+      targetSides: mapSides(input.targetSides),
       reference,
       plans: scenario.before.map((before, i) => ({
         before, originalAvailable: historical.before[i].available, evidence: result.denialEvidence.get(before.plan.id) ?? [],

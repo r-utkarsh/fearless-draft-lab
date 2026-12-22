@@ -237,8 +237,8 @@ function formatDenialEvidence(planId: string, evidence: DenialEvidence[], ctx: R
   }
   if (target.status === 'conflict') {
     lines.push(`    Game ${ctx.targetGame} side and first pick: INCONCLUSIVE (feed and metadata sides disagree).`);
-  } else if (target.opponentSide === 'blue') {
-    lines.push(`    ${ctx.opponent.name} is blue side in Game ${ctx.targetGame} (${target.basis}), so it has first pick and can take one plan champion before the plan team picks.`);
+  } else if (target.opponentSide) {
+    lines.push(`    ${ctx.opponent.name} is ${target.opponentSide} side in Game ${ctx.targetGame} (${target.basis}). Draft order is not inferred from the map side: under First Selection (from 2026) either side can pick first.`);
   }
   return lines;
 }

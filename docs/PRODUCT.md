@@ -30,6 +30,8 @@ Between games of a hard-Fearless series, a coach needs to answer three questions
 - A planned ban can be added once. Already locked champions do not count toward the active shortlist, and a newly locked entry is explained when switching scenarios.
 - One ban can remove a comfort entry from several players. The impact counts distinct player–champion options, and the prep sheet shows the selected bans and plan effects.
 - Partial earlier drafts preserve source slots, including second-phase bans entered without first-phase bans.
+- Map side and draft order stay separate. The pre-draft view names the target game's blue side without claiming first pick, and upcoming entry asks which team picks first.
+- An earlier draft that cannot be reconstructed blocks later preparation with a readable reason, and the previous preparation is cleared from view.
 - The fictional Game 4 flow still reveals the recorded draft only on request. The prep sheet remains a single page for that case.
 
 The draft response note covers a single branch. A multi-branch editor and first-objective timing are optional extensions. The acceptance evidence describes rules, observed familiarity, and replay outcomes. The held-out recall result and the timed coach study remain separate from those product checks.

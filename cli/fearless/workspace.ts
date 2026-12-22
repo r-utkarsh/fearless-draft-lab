@@ -71,7 +71,14 @@ export async function loadWorkspace(selection: Selection, blind: boolean, demoDi
   }
   const input = await loadAnalysis({ command: 'compare', flags, switches: new Set(blind ? ['blind'] : []) });
   const issues = checkPrerequisites(input.series, targetGame);
-  if (issues.length) throw new UsageError(issues.map((issue) => issue.message).join(' '));
+  if (issues.length) {
+    const reasons = issues.map((issue) => {
+      const game = input.series.games.find(({ gameNumber }) => gameNumber === issue.gameNumber);
+      const detail = game?.issues.find(({ severity }) => severity === 'error')?.message;
+      return detail ? `Game ${issue.gameNumber} could not be reconstructed (${detail}).` : `Game ${issue.gameNumber} is missing from the feed or metadata.`;
+    });
+    throw new UsageError(`${reasons.join(' ')} Game ${targetGame} preparation needs every earlier draft, so choose an earlier target game or another series.`);
+  }
   const { ctx, ...analysis } = input;
   return {
     ...analysis,

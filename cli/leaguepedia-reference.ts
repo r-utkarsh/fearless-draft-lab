@@ -27,7 +27,7 @@ async function main() {
     process.exit(1);
   }
   const next = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const fields = [...SLOT_FIELDS.map(([f]) => `PB.${f}`), 'PB.Team1', 'PB.Team2', 'PB.GameId', 'PB.MatchId', 'SG.DateTime_UTC=DT', 'SG.N_GameInMatch=GN', 'SG.OverviewPage=OP'];
+  const fields = [...SLOT_FIELDS.map(([f]) => `PB.${f}`), 'PB.Team1', 'PB.Team2', 'SG.Team1=Blue', 'SG.Team2=Red', 'PB.GameId', 'PB.MatchId', 'SG.DateTime_UTC=DT', 'SG.N_GameInMatch=GN', 'SG.OverviewPage=OP'];
   const safeTeam = team.replace(/["\\]/g, '');
   const where = `SG.DateTime_UTC >= "${date}" AND SG.DateTime_UTC < "${next}" AND (PB.Team1 LIKE "%${safeTeam}%" OR PB.Team2 LIKE "%${safeTeam}%")`;
   const url = new URL('https://lol.fandom.com/api.php');

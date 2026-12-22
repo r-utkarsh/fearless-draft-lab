@@ -15,13 +15,15 @@ export function fictionalPages(): Plugin {
       try {
         writeDemoLeague(directory, { includeRegularSeason: true });
         const catalog = listSeries(directory).filter(({ id }) => !id.startsWith('DEMO-RS'));
+        // Published files must not carry the build machine's temporary paths.
+        const publicCatalog = <T extends { source: string }>(value: T): T => ({ ...value, source: 'fictional champion list' });
         const emit = (fileName: string, data: unknown) => this.emitFile({
           type: 'asset', fileName, source: JSON.stringify(data, (_key, value) => value instanceof Map ? [...value] : value),
         });
         emit('sample/series.json', catalog);
         emit('sample/example.json', loadExample(directory));
         emit('sample/roles.json', DEMO_ROLES);
-        emit('sample/champions.json', loadUpcomingCatalog(undefined, directory));
+        emit('sample/champions.json', publicCatalog(loadUpcomingCatalog(undefined, directory)));
         emit('sample/teams.json', listTeams(directory));
         // Upcoming-series history excludes the playoff games available for recorded reveal.
         const games = loadGames(directory).filter(({ seriesId }) => seriesId.startsWith('DEMO-RS'));
@@ -38,7 +40,7 @@ export function fictionalPages(): Plugin {
                   const selection = { seriesId: series.id, session: session.number, teamId: team.id, targetGame };
                   const input = await loadWorkspace(selection, blind, directory);
                   const key = [series.id, session.number, team.id, targetGame, blind ? 'blind' : 'recorded'].join('_');
-                  emit('sample/' + key + '.json', input);
+                  emit('sample/' + key + '.json', { ...input, catalog: publicCatalog(input.catalog) });
                 }
               }
             }

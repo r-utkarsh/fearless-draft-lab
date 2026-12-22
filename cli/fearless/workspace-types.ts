@@ -76,7 +76,11 @@ export interface PlanComparison {
   ledger: Ledger;
   edit?: { originalChampion: string; locks: LockSource[]; freed: string[] };
   earlierActionsChecked: number;
-  opponentFirstPick: boolean;
+  /**
+   * Target-game map sides from match metadata. Draft order is not inferred from them: since 2026,
+   * First Selection lets the team with priority take either a map side or first pick.
+   */
+  targetSides?: { blue: string; red: string };
   reference: Reference;
   plans: { before: BeforeDraftEvaluation; originalAvailable: boolean; evidence: DenialEvidence[] }[];
   repairs: {

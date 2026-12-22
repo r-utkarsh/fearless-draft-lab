@@ -144,7 +144,7 @@ test('upcoming series respects the cutoff and rejects a locked pick on a narrow 
     await settings.getByRole('button', { name: 'Start series', exact: true }).tap()
     await page.getByText('Best of 3 · Preparing for Game 1 · Patch 16.21').waitFor()
     await page.getByRole('button', { name: 'Add Game 1 draft' }).tap()
-    const owls = page.getByRole('group', { name: 'Harbor Owls · Blue side' })
+    const owls = page.getByRole('group', { name: 'Harbor Owls · First pick' })
     await owls.getByLabel('Player for pick 1', { exact: true }).selectOption('Tidewall')
     const pick = owls.getByRole('combobox', { name: 'Pick 1', exact: true })
     await owls.getByRole('button', { name: 'Open pick 1 options', exact: true }).tap()
@@ -160,8 +160,8 @@ test('upcoming series respects the cutoff and rejects a locked pick on a narrow 
     await page.getByText('Best of 3 · Preparing for Game 2 · Patch 16.21').waitFor()
 
     await page.getByRole('button', { name: 'Add Game 2 draft' }).tap()
-    await page.getByLabel('Game 2 blue side').selectOption('T-FOX')
-    const foxes = page.getByRole('group', { name: 'Granite Foxes · Blue side' })
+    await page.getByLabel('Game 2 first pick').selectOption('T-FOX')
+    const foxes = page.getByRole('group', { name: 'Granite Foxes · First pick' })
     await foxes.getByLabel('Player for pick 1', { exact: true }).selectOption('Cobblejaw')
     const foxPick = foxes.getByRole('combobox', { name: 'Pick 1', exact: true })
     await foxPick.fill('Rumble')
@@ -199,6 +199,26 @@ test('recorded plans can be checked and revealed without changing an earlier pic
     await page.getByRole('button', { name: 'Reveal recorded draft' }).click()
     await page.getByText('Recorded Game 4 revealed').waitFor()
     await page.getByText(/under the original earlier-game lockouts/).waitFor()
+  } finally {
+    await page.close()
+  }
+})
+
+test('a failed series load replaces the previous preparation and recovers on retry', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  try {
+    page.setDefaultTimeout(10000)
+    await page.goto(url)
+    await page.getByRole('button', { name: 'Load Game 4 example' }).click()
+    await page.getByText(/30 locked champions across 3 earlier drafts/).waitFor()
+    await page.route('**/DEMO-FINAL_1_T-OWL_3_blind.json', (route) => route.fulfill({ status: 500, body: 'unavailable' }))
+    await page.getByRole('combobox', { name: 'Target game', exact: true }).selectOption('3')
+    await page.getByRole('alert').getByText('The fictional demo data could not load.').waitFor()
+    assert.equal(await page.locator('.series-ledger').count(), 0, 'Game 4 preparation is not shown beside the Game 3 error')
+    await page.unroute('**/DEMO-FINAL_1_T-OWL_3_blind.json')
+    await page.getByRole('alert').getByRole('button', { name: 'Retry' }).click()
+    await page.getByText(/20 locked champions across 2 earlier drafts/).waitFor()
+    assert.equal(await page.getByRole('alert').count(), 0)
   } finally {
     await page.close()
   }

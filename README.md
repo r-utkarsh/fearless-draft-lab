@@ -43,7 +43,7 @@ Run `npm.cmd run ingest` once with the local dataset configured to enable **Game
 
 Choose **Plan upcoming series**, then select the planning team, opponent, and series format. A history cutoff uses games before midnight UTC on the selected date. The hosted demo supplies fictional regular-season history. The local app reads team history from your configured dataset.
 
-Check plans for Game 1 immediately or add an earlier draft with both teams’ picks and bans. **Update preparation** validates the entries and recalculates the next game. You can compare plans against the entered draft or try an earlier pick swap. Drafts and plans stay in the open tab.
+Check plans for Game 1 immediately or add an earlier draft with both teams’ picks and bans. For each earlier game, choose the team that picked first; under First Selection that can be the red-side team. **Update preparation** validates the entries and recalculates the next game. You can compare plans against the entered draft or try an earlier pick swap. Drafts and plans stay in the open tab.
 
 Role choices are saved in the browser for each team and player. They carry over between recorded and upcoming series. Changes in upcoming series are saved when you select **Update preparation**.
 

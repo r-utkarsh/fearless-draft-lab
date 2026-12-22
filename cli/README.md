@@ -52,7 +52,8 @@ recorded order). `--plan "ID;Label;Player/role/Champion,..."` takes two or three
 
 `leaguepedia-reference.ts` groups games by Leaguepedia `MatchId`. If the date and team return more than one match, it lists
 the matches (ids, teams, game numbers; no champions) and exits until `--match <MatchId>` picks one. The CSV carries a `match`
-column, and `--reference` rejects files that mix matches or repeat a game/slot row.
+column, and `--reference` rejects files that mix matches or repeat a game/slot row. The `side` column is each acting team's
+map side from `ScoreboardGames`; `PicksAndBansS7` lists teams in draft order, which differs from map side under First Selection.
 
 ### Champion names
 
@@ -75,7 +76,8 @@ duplicate or malformed hidden row cannot fail the run, appear in a message or re
 checks (side, kind, slot, champion, one match id, no duplicate game/slot). A row whose `game` value is not a positive integer
 is still rejected, since it cannot be shown to be hidden; the message repeats only that value. Without `--blind` the whole
 file is validated. Intentionally shown: the target game's sides from metadata (known before a draft), labelled
-`metadata only; target feed not read`. Player histories use only games that started before the series.
+`metadata only; target feed not read`. These are map sides. Draft order is not inferred from them, because under First
+Selection (2026) the blue-side team can pick second. Player histories use only games that started before the series.
 
 ## What it does
 
@@ -85,7 +87,7 @@ file is validated. Intentionally shown: the target game's sides from metadata (k
   are kept separately and mismatches are flagged, never flipped. Games 1..N-1 must be complete, valid and in the same session.
   When feed and metadata sides disagree in a game, side-dependent conclusions are withheld: drafts show `side?`, the
   reference comparison scores only kind and champion for that game (and reports which source its sides agree with), and the
-  first-pick note is INCONCLUSIVE. Lockouts and who banned or picked what are keyed by team id and still apply. In such a
+  target-side note is INCONCLUSIVE. Lockouts and who banned or picked what are keyed by team id and still apply. In such a
   game every draft row shows `side?` and the validation line names no blue/red team. Without `--blind`, `inspect` and
   `compare` use the same target-side check: `Game N sides: INCONCLUSIVE` on a conflict (no assignment printed),
   `metadata and feed agree` when both sources match, and `metadata only; not checked against the feed` otherwise.

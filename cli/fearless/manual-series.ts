@@ -14,6 +14,10 @@ export interface ManualPick { player: string; champion: string }
 export interface ManualTeamDraft { bans: string[]; picks: ManualPick[] }
 
 export interface ManualGame {
+  /**
+   * The team that drafts first (bans 1, 3, 5 and pick 1, slot order of the traditional blue side).
+   * Under First Selection (from 2026) this can be the red-side team, so it records draft order only.
+   */
   blueTeamId: string;
   winnerTeamId?: string;
   /** Keyed by team id. Up to five bans and five picks per team, in that team's draft order. */

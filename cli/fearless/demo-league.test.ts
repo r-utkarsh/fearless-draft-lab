@@ -30,6 +30,8 @@ test('the demo final supports Game 4 pools, ban pressure and plan comparison wit
     assert.ok('ledger' in original);
     assert.equal(original.edit, undefined);
     assert.deepEqual(original.plans.map(({ before }) => before.available), [true, false]);
+    assert.deepEqual(original.targetSides, { blue: 'Harbor Owls', red: 'Granite Foxes' });
+    assert.ok(!('opponentFirstPick' in original), 'map side is reported without a first-pick claim');
     assert.ok(original.repairs.length > 0);
     const duplicateRoles = structuredClone(originalRequest);
     duplicateRoles.plans[0].slots[1].role = duplicateRoles.plans[0].slots[0].role;

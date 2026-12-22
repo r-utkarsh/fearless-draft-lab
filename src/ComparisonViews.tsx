@@ -56,7 +56,7 @@ export function BlindView({ data, setup, target, manual = false }: { data: PlanC
       <div className="mode-note">
         <span className="mode-marker" aria-hidden="true" />
         <div><strong>{manual ? 'Game ' + target + ' preparation' : 'Game ' + target + ' is hidden'}</strong><p>Availability uses earlier-game lockouts. Repair evidence also uses pre-series player history.</p></div>
-        {data.opponentFirstPick && <span className="side-note">{setup.opponent} first pick <small>Game {target} side metadata</small></span>}
+        {data.targetSides && <span className="side-note">{data.targetSides.blue} blue side <small>Game {target} map side from metadata. Draft order is not inferred.</small></span>}
       </div>
 
       {(edit || blocked.length > 0) && <div className={edit ? 'analysis-grid' : undefined}>
@@ -141,7 +141,7 @@ function DraftTeams({ data }: { data: RecordedComparison }) {
   const teams = [...new Set(data.actions.map(({ teamName }) => teamName))]
     .map((name) => {
       const actions = data.actions.filter(({ teamName }) => teamName === name)
-      return { name, actions, side: actions[0].metaSide }
+      return { name, actions, side: actions[0].metaSide, first: actions.some(({ slot }) => slot === 1) }
     })
     .sort((a, b) => Number(b.side === 'blue') - Number(a.side === 'blue'))
   const decisiveBans = new Set([...data.repairs, ...data.plans]
@@ -151,11 +151,11 @@ function DraftTeams({ data }: { data: RecordedComparison }) {
   const isReference = (slot: number) => data.firstConflictSlot !== undefined && slot >= data.firstConflictSlot
   const freedBans = new Set(data.freedBanSlots)
 
-  return teams.map(({ name, actions, side }) => (
+  return teams.map(({ name, actions, side, first }) => (
     <section className="draft-team" key={name} aria-label={name}>
       <header>
         <h3>{side && <span className={'team-dot ' + side} aria-hidden="true" />}{name}</h3>
-        <span className="draft-side">{side === 'blue' ? 'Blue side' : side === 'red' ? 'Red side' : 'Side unconfirmed'}</span>
+        <span className="draft-side">{side === 'blue' ? 'Blue side' : side === 'red' ? 'Red side' : 'Side unconfirmed'} · {first ? 'Drafted first' : 'Drafted second'}</span>
       </header>
       <h4>Bans</h4>
       <ul className="draft-bans">

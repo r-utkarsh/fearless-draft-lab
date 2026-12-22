@@ -5,7 +5,8 @@
  *
  * Structural checks (always), over tracked files (`git ls-files`) and every file in --dist: no `local-data/`,
  * no raw feeds (`*.zst`, `*.jsonl`, `events_*.json*`), no `meta/` or `lol/` data directories, no `.env*` files.
- * In --dist, every `sample/*.json` series id must be fictional and the test-fixture marker must not appear.
+ * In --dist, every `sample/*.json` series id must be fictional, the test-fixture marker must not appear, and text
+ * files must not contain absolute build-machine paths.
  *
  * Deny list (only when the GRID data dir exists: --data, env STL_DATA_DIR, or ../stl-hackathon-2026-grid-starter):
  * series ids from lol/series.csv, team names from meta/games.csv (case-insensitive) and player names from
@@ -28,6 +29,8 @@ const USAGE = `usage: node cli/release-gate.ts [--dist <build dir>] [--data <GRI
 
 /** Test-fixture champion that only exists in the invented datasets' hidden games (cli/fearless/sample-dataset.ts). */
 const FIXTURE_MARKER = /leakmarker/gi;
+/** Absolute build-machine paths (Windows user or temp folders, Unix temp or home folders) in published files. */
+const LOCAL_PATH = /[A-Za-z]:\\\\?(?:Users|Windows)\\\\?|(?<![\w.])\/(?:tmp|home|Users|var\/folders)\/|AppData|fearless-pages-/g;
 const DATA_FILES = ['lol/series.csv', 'meta/games.csv', 'meta/rosters.csv'];
 const MIN_NAME_LENGTH = 3;
 const SKIPPED_FILES = new Set(['package-lock.json']);
@@ -250,6 +253,7 @@ export function scan(options: ScanOptions): ScanResult {
       if (binary) continue;
       const text = data.toString('utf8');
       findings.push(...sampleFindings(rel, reportPath, text));
+      findings.push(...textFindings(reportPath, text, [{ kind: 'local-path', regex: LOCAL_PATH }]));
       findings.push(...textFindings(reportPath, text, matchers));
     }
   }

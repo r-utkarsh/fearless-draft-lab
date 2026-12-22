@@ -56,7 +56,7 @@ function DraftTeam({ context, draft, side, champions, issues, onChange }: {
     .map((issue) => issue.message).join(' ')
 
   return <fieldset className="editor-plan manual-team">
-    <legend>{context.team.name} · {side} side</legend>
+    <legend>{context.team.name} · {side}</legend>
     <div className="manual-bans">
       {draft.bans.map((ban, index) => (
         <ChampionPicker key={index} label={'Ban ' + (index + 1)} champions={champions} value={ban} required={false}
@@ -174,8 +174,8 @@ function DraftEntry({ setup, renderWorkspace }: { setup: Setup; renderWorkspace:
       </div>
       {game && <div key={active}>
         <div className="manual-game-head">
-          <label>Game {active + 1} blue side
-            <select aria-label={'Game ' + (active + 1) + ' blue side'} value={game.blueTeamId} onChange={(event) => updateGame({ ...game, blueTeamId: event.target.value })}>
+          <label>Game {active + 1} first pick
+            <select aria-label={'Game ' + (active + 1) + ' first pick'} value={game.blueTeamId} onChange={(event) => updateGame({ ...game, blueTeamId: event.target.value })}>
               {teamPair.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
             </select>
           </label>
@@ -189,7 +189,7 @@ function DraftEntry({ setup, renderWorkspace }: { setup: Setup; renderWorkspace:
         <div className="ledger-columns">
           {[...teams].sort((a, b) => Number(b.team.id === game.blueTeamId) - Number(a.team.id === game.blueTeamId)).map((context) => (
             <DraftTeam key={context.team.id} context={context} draft={game.drafts[context.team.id]}
-              side={context.team.id === game.blueTeamId ? 'Blue' : 'Red'}
+              side={context.team.id === game.blueTeamId ? 'First pick' : 'Second pick'}
               champions={champions} issues={issues.filter((issue) => issue.gameNumber === active + 1)}
               onChange={(draft) => updateGame({ ...game, drafts: { ...game.drafts, [context.team.id]: draft } })} />
           ))}
@@ -197,7 +197,7 @@ function DraftEntry({ setup, renderWorkspace }: { setup: Setup; renderWorkspace:
       </div>}
       <div className="editor-actions">
         <p className="field-note">{games.length
-          ? 'Enter picks and bans in each team’s draft order. With a partial draft, only entered picks count toward lockouts.'
+          ? 'Enter picks and bans in each team’s draft order. The first-pick team takes bans 1, 3 and 5 and pick 1; under First Selection that can be the red-side team. With a partial draft, only entered picks count toward lockouts.'
           : 'Add an earlier draft when you are ready to prepare for the next game.'}</p>
         <button className="primary-button" type="button" disabled={!dirty} onClick={applyDrafts}>Update preparation</button>
       </div>

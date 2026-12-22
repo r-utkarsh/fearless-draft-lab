@@ -1,5 +1,5 @@
 import { useContext, useId, useMemo, useState } from 'react'
-import { ROLES, type Ledger, type PickValue, type Role, type TeamPools } from '../cli/fearless/ledger.ts'
+import { HIGH_SHARE, ROLES, type Ledger, type PickValue, type Role, type TeamPools } from '../cli/fearless/ledger.ts'
 import { applyEdit, championKey } from '../cli/fearless/rules.ts'
 import { ledgerFromInput, type WorkspaceInput } from '../cli/fearless/workspace-core.ts'
 import type { PlanComparison } from '../cli/fearless/workspace-types.ts'
@@ -14,9 +14,9 @@ type Section = 'pools' | 'bans' | 'picks' | 'board' | 'shift' | 'evidence'
 type PoolRole = '' | Role | 'unassigned'
 
 const pickLabels: Record<PickValue['kind'], string> = {
-  deny: 'Opponent comfort',
-  save: 'Planning team comfort',
-  contested: 'Comfort on both teams',
+  deny: 'High opponent use',
+  save: 'High planning-team use',
+  contested: 'High use on both teams',
   neutral: 'Lower prior use',
 }
 
@@ -33,7 +33,7 @@ function PickPanel({ ledger, knownFormat }: { ledger: Ledger; knownFormat: boole
   const carryForward = !knownFormat || later > 0
   return <section aria-label="Pick cost and denial">
     <p className="ledger-note ledger-method">{carryForward
-      ? <>Picking a champion in Game {ledger.targetGame} removes it for both teams in {knownFormat ? 'up to ' + later + ' later ' + (later === 1 ? 'game' : 'games') : 'any later games'}. Each score adds the shares of prior games in which players on that team used the champion. The player with the highest share is shown.</>
+      ? <>Picking a champion in Game {ledger.targetGame} removes it for both teams in {knownFormat ? 'up to ' + later + ' later ' + (later === 1 ? 'game' : 'games') : 'any later games'}. Each score adds the shares of prior games in which players on that team used the champion. The player with the highest share is shown. High use means a combined share of at least {shareFormat.format(HIGH_SHARE)}.</>
       : <>Game {ledger.targetGame} is the last possible game of this best of {ledger.bestOf}. No pick carries a lockout into another game.</>}</p>
     {carryForward && (ledger.pickValues.length ? <div className="pick-value-wrap" tabIndex={0} role="region" aria-label="Open champion pick values">
       <table className="pick-value-table">

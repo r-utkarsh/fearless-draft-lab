@@ -140,6 +140,18 @@ describe('finding 4: reference records must describe exactly one match without d
     assert.throws(() => selectMatch(dup), /game 1 more than once/);
   });
 
+  it('labels sides from the scoreboard when the first drafter is on red side (First Selection)', () => {
+    const game = { ...cargo('Invented League_Week 2_1', 1, OWLS.name, FOXES.name, 'Split'), Blue: FOXES.name, Red: OWLS.name };
+    const { match, games: picked } = selectMatch([game]);
+    const ref = parseReference(referenceCsv(match, picked));
+    const slot = (n: number) => ref.find((r) => r.slot === n)!;
+    assert.deepEqual([slot(1).team, slot(1).side, slot(7).team, slot(7).side], [OWLS.name, 'red', OWLS.name, 'red']);
+    assert.deepEqual([slot(2).team, slot(2).side, slot(20).team, slot(20).side], [FOXES.name, 'blue', FOXES.name, 'blue']);
+    const legacy = parseReference(referenceCsv(match, [rows[0]]));
+    assert.equal(legacy.find((r) => r.slot === 1)!.side, 'blue', 'without scoreboard sides the first drafter keeps the traditional blue label');
+    assert.throws(() => referenceCsv(match, [{ ...game, Blue: 'Tide Herons' }]), /neither scoreboard side/);
+  });
+
   it('parseReference rejects duplicate game/slot rows and mixed match ids', () => {
     const a = selectMatch(rows, 'Invented League_Week 1_1');
     const b = selectMatch(rows, 'Invented League_Week 1_2');
@@ -198,6 +210,24 @@ describe('finding 5: side-dependent conclusions are withheld when feed and metad
     assert.match(text, /Game 3 side and first pick: INCONCLUSIVE/);
     assert.ok(!/is blue side in Game 3/.test(text), 'no first-pick claim from one side label');
     assert.match(text, / 1 side\? ban /);
+  });
+
+  it('names the target map side without inferring first pick when sides agree', () => {
+    const b = newFeed();
+    const specs = [gameSpec(1), gameSpec(2), gameSpec(3)];
+    for (const spec of specs) appendGame(b, spec);
+    const series = reconcileSeries(parseFeed(b.events), specs.map((s) => metaFor(s)), { seriesId: 'S-1', session: 1 });
+    const plan: Plan = { id: 'A', label: 'x', slots: [{ player: 'Wren', role: 'support', champion: 'Saffron' }, { player: 'Tor', role: 'top', champion: 'Tundra' }] };
+    const result = compareScenarios({ series, planTeamId: FOXES.id, targetGame: 3, plans: [plan, plan], history: () => undefined, opponentHistories: [], blind: false });
+    const ctx: ReportContext = {
+      seriesId: 'S-1', planTeam: FOXES, opponent: OWLS, targetGame: 3, blind: false,
+      targetSides: series.games[2].teams.map((t) => ({ id: t.id, name: t.name, side: t.side })),
+    };
+    const side = series.games[2].teams.find((t) => t.id === OWLS.id)?.side;
+    assert.ok(side);
+    const text = formatCompare(series, result, ctx);
+    assert.match(text, new RegExp(OWLS.name + ' is ' + side + ' side in Game 3 .*Draft order is not inferred'));
+    assert.ok(!/has first pick/.test(text), 'map side alone does not establish draft order');
   });
 });
 

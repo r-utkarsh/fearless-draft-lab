@@ -17,7 +17,11 @@ export const SLOT_FIELDS: [string, 'blue' | 'red', 'ban' | 'pick'][] = [
   ['Team1Pick5', 'blue', 'pick'], ['Team2Pick5', 'red', 'pick'],
 ];
 
-/** One Cargo result row. `MatchId` is Leaguepedia's stable match identifier; `GN` is the game number in that match. */
+/**
+ * One Cargo result row. `MatchId` is Leaguepedia's stable match identifier; `GN` is the game number in that match.
+ * `Team1`/`Team2` come from PicksAndBansS7 and follow draft order (Team1 drafts first). `Blue`/`Red` are the
+ * map sides from ScoreboardGames. Since First Selection (2026) the first drafter can be the red side.
+ */
 export type CargoGame = Record<string, string>;
 
 export interface MatchSummary {
@@ -65,12 +69,19 @@ export function selectMatch(rows: CargoGame[], matchId?: string): { match: Match
   return { match: chosen, games };
 }
 
-/** Reference CSV text (`game,slot,side,kind,champion,team,match`) for the selected match's games. */
+/**
+ * Reference CSV text (`game,slot,side,kind,champion,team,match`) for the selected match's games. The side
+ * column is the acting team's map side when the scoreboard sides are present, otherwise the traditional
+ * draft-order side (first drafter = blue), which only holds before First Selection.
+ */
 export function referenceCsv(match: MatchSummary, games: CargoGame[]): string {
   const lines = [toCsvLine(['game', 'slot', 'side', 'kind', 'champion', 'team', 'match'])];
   for (const g of games) {
-    SLOT_FIELDS.forEach(([field, side, kind], i) => {
-      lines.push(toCsvLine([g.GN, i + 1, side, kind, g[field] ?? '', side === 'blue' ? g.Team1 : g.Team2, match.matchId]));
+    SLOT_FIELDS.forEach(([field, order, kind], i) => {
+      const team = order === 'blue' ? g.Team1 : g.Team2;
+      const side = g.Blue && g.Red ? (team === g.Blue ? 'blue' : team === g.Red ? 'red' : '') : order;
+      if (!side) throw new MatchSelectionError(`game ${g.GN}: drafting team ${team} is neither scoreboard side (${g.Blue} / ${g.Red})`);
+      lines.push(toCsvLine([g.GN, i + 1, side, kind, g[field] ?? '', team, match.matchId]));
     });
   }
   return `${lines.join('\n')}\n`;

@@ -339,7 +339,7 @@ function Setup({ selection, example, version }: { selection: Selection; example?
     {failure?.key === requestKey && (
       <LoadError message={failure.message} retry={() => setAttempt((current) => current + 1)} />
     )}
-    {loaded && (
+    {loaded && (loaded.key === requestKey || pending) && (
       <div className="setup-editor" inert={loaded.key !== requestKey} aria-busy={pending}>
         <Editor key={loaded.key} setup={loaded.setup} selection={loaded.selection} example={loaded.example} ledger={loaded.ledger} input={loaded.input} />
       </div>

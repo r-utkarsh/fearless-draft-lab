@@ -3,7 +3,8 @@
 - **IntelliJ IDEA and JetBrains Air** provided the IDE workspace, planning and coding-agent environment. Junie's plan documents the initial analysis, and its manual draft types and tests formed the starting point for upcoming-series entry. Codex extended the browser, archive, and verification workflows in Air. [AI showcase](AI_SHOWCASE.md)
 - **Node.js 24 and TypeScript** handle the offline feed import and the validation commands. The same draft engine runs in the local server and fictional browser build. [CLI usage](cli/README.md)
 - **React and Vite** produce a local dataset-driven workspace and a static Pages build. The static build generates fictional history in a temporary directory. [Pages build source](cli/fearless/fictional-pages.ts)
-- **Node test, Playwright and GitHub Actions** check parsing, rules, the local server, desktop and mobile flows, the blind reveal boundary, and the prep-sheet PDF. [Checks workflow](.github/workflows/checks.yml)
+- **Node test, Playwright and GitHub Actions** check parsing, rules, the local server, desktop and mobile flows, the blind reveal boundary, failed-load recovery, and the prep-sheet PDF. [Checks workflow](.github/workflows/checks.yml)
+- **Kiro CLI** ran the final pre-submission audit outside the IDE. Its fixes keep map side separate from draft order, remove build-machine paths from the published demo data, and clear stale preparation after a failed load. Each fix has a regression test in the same suites.
 
 ## Release checks
 
