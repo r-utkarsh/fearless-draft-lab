@@ -77,6 +77,7 @@ test('Game 4 compares, prints one sheet, then loads the recorded draft on reveal
 
     await page.getByRole('button', { name: 'Pick cost and denial' }).click()
     await page.getByRole('columnheader', { name: 'Denial value' }).waitFor()
+    await page.getByText(/removes it for both teams in up to 1 later game\./).waitFor()
     await page.getByRole('button', { name: 'Ban pressure' }).click()
     const shortlist = page.getByRole('region', { name: 'Game 4 ban shortlist' })
     await shortlist.getByLabel('Add a ban').selectOption('Fiora')

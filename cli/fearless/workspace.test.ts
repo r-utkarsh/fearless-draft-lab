@@ -14,6 +14,7 @@ test('an unresolved earlier draft blocks later preparation with a readable reaso
     writeDataset(directory, { leakProbe: true });
     const ready = await loadWorkspace({ seriesId: 'S-1', session: 1, teamId: OWLS.id, targetGame: 3 }, true, directory);
     assert.deepEqual(ready.series.games.map(({ gameNumber }) => gameNumber), [1, 2]);
+    assert.equal(ready.ledgerOptions?.bestOf, undefined, 'a feed without a series format leaves the length unknown');
     await assert.rejects(loadWorkspace({ seriesId: 'S-1', session: 1, teamId: OWLS.id, targetGame: 4 }, true, directory), (error: Error) => {
       assert.ok(error instanceof UsageError);
       assert.match(error.message, /^Game 3 could not be reconstructed \(.+\)\. Game 4 preparation needs every earlier draft/);

@@ -79,8 +79,9 @@ export function loadCharacterRows(dir: string): Record<string, string>[] {
 }
 
 export function loadRosters(dir: string): RosterRow[] {
+  // `inactive` rows list a substitute who did not play that game (they never carry a champion).
   return readCsv(dir, 'meta/rosters.csv')
-    .filter((r) => r.title === 'lol')
+    .filter((r) => r.title === 'lol' && r.participation_status !== 'inactive')
     .map((r) => ({
       seriesId: r.series_id,
       gameId: r.game_id,
@@ -99,8 +100,15 @@ interface RawEvent {
   type: string;
   actor?: { id?: string; state?: { name?: string; side?: string } };
   target?: { id?: string; state?: { name?: string } };
+  seriesState?: { format?: unknown };
   seriesStateDelta?: { games?: { id?: string; draftActions?: { sequenceNumber?: number }[] }[] };
   revertedEventId?: string;
+}
+
+/** Maximum series length from a GRID series format such as `best-of-3`; undefined when absent or unrecognised. */
+export function bestOfFromFormat(format: unknown): number | undefined {
+  const match = typeof format === 'string' ? /^best-of-(\d)$/.exec(format) : null;
+  return match ? Number(match[1]) : undefined;
 }
 
 export interface FeedReadOptions {
@@ -116,6 +124,11 @@ export interface FeedRead {
   events: FeedEvent[];
   /** True when `stopAfterGameEnd` was given and the boundary was found. */
   stoppedAtBoundary: boolean;
+  /**
+   * Series length from the first `seriesState.format` read. GRID states it when the series starts and
+   * on every game start, so it is known before any game of the series is prepared.
+   */
+  bestOf?: number;
 }
 
 /** Streams one series feed and returns only the events the draft parser needs, in source order. */
@@ -129,11 +142,13 @@ export async function readFeedEvents(dir: string, relFile: string, options: Feed
   const stop = options.stopAfterGameEnd;
   let session = 0;
   let stopped = false;
+  let bestOf: number | undefined;
   try {
     for await (const line of lines) {
       if (!line) continue;
       const env = JSON.parse(line) as { occurredAt: string; sequenceNumber: number; events: RawEvent[] };
       for (const ev of env.events) {
+        bestOf ??= bestOfFromFormat(ev.seriesState?.format);
         if (!KEEP_TYPES.has(ev.type)) continue;
         if (ev.type === 'grid-started-feed') {
           session++;
@@ -167,5 +182,5 @@ export async function readFeedEvents(dir: string, relFile: string, options: Feed
     input.destroy();
     stream.destroy();
   }
-  return { events: out, stoppedAtBoundary: stopped };
+  return { events: out, stoppedAtBoundary: stopped, bestOf };
 }

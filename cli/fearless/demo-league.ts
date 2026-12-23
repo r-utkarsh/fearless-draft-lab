@@ -127,6 +127,7 @@ interface Series {
   id: string;
   stage: string;
   teams: [Team, Team];
+  bestOf: number;
   games: Game[];
   /** Listed in lol/series.csv with a feed file. */
   listed: boolean;
@@ -259,7 +260,7 @@ function playSeries(rng: Rng, spec: {
     blue = rng() < 0.75 ? loser : winner;
     start = end + 20 * MINUTE;
   }
-  return { id: spec.id, stage: spec.stage, teams: spec.teams, games, listed: spec.listed ?? false };
+  return { id: spec.id, stage: spec.stage, teams: spec.teams, bestOf: spec.bestOf, games, listed: spec.listed ?? false };
 }
 
 function buildLeague(): Series[] {
@@ -319,6 +320,11 @@ function feed(series: Series): Buffer {
   let seq = 0;
   const push = (ms: number, event: object) => lines.push(JSON.stringify({ occurredAt: iso(ms), sequenceNumber: ++seq, events: [event] }));
   push(series.games[0].start - 30 * MINUTE, { id: `${series.id}-feed-start`, type: 'grid-started-feed' });
+  // GRID announces the series format when the series starts.
+  push(series.games[0].start - 25 * MINUTE, {
+    id: `${series.id}-series-start`, type: 'tournament-started-series', target: { id: series.id },
+    seriesState: { id: series.id, format: `best-of-${series.bestOf}` },
+  });
   for (const g of series.games) {
     g.champions.forEach((c, i) => {
       const [side, kind] = STANDARD_ORDER[i];

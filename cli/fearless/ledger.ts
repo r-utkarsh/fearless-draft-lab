@@ -130,8 +130,43 @@ export interface Ledger {
   pickValues: PickValue[];
 }
 
+/**
+ * A combined share is a sum of count / games fractions. Floating-point sums of equal totals can differ
+ * (4/85 + 7/85 ends 3e-17 below 11/85), so rankings and the high-use threshold compare exact fractions.
+ */
+export interface Fraction { num: bigint; den: bigint }
+
+const ZERO: Fraction = { num: 0n, den: 1n };
+const HIGH_SHARE_FRACTION: Fraction = { num: 15n, den: 100n };
+
 /** A share at or above this marks a champion as a meaningful part of a player's games. */
-export const HIGH_SHARE = 0.15;
+export const HIGH_SHARE = Number(HIGH_SHARE_FRACTION.num) / Number(HIGH_SHARE_FRACTION.den);
+
+function gcd(a: bigint, b: bigint): bigint {
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+
+/** Adds count / games to a fraction. Zero games add nothing, as in `share`. */
+export function addShare(total: Fraction, count: number, games: number): Fraction {
+  if (!count || !games) return total;
+  const den = total.den * BigInt(games);
+  const num = total.num * BigInt(games) + BigInt(count) * total.den;
+  const divisor = gcd(num, den);
+  return { num: num / divisor, den: den / divisor };
+}
+
+function compareFractions(a: Fraction, b: Fraction): number {
+  const difference = a.num * b.den - b.num * a.den;
+  return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+}
+
+const larger = (a: Fraction, b: Fraction) => (compareFractions(a, b) >= 0 ? a : b);
+const toNumber = (value: Fraction) => Number(value.num) / Number(value.den);
+
+function shareFraction(histories: PlayerHistory[], champion: string): Fraction {
+  return histories.reduce((sum, history) => addShare(sum, history.champions.get(championKey(champion))?.count ?? 0, history.games), ZERO);
+}
 
 function lockoutsOf(games: GameDraft[]): Map<string, LockSource> {
   const lockouts = new Map<string, LockSource>();
@@ -237,17 +272,19 @@ function buildBanPressure(games: GameDraft[], input: LedgerInput, lockouts: Map<
 
 function rankBans(target: TeamPools, own: PlayerHistory[], games: GameDraft[], limit: number): BanCandidate[] {
   const candidates = new Map<string, BanCandidate>();
+  const impacts = new Map<BanCandidate, Fraction>();
   for (const pool of target.players) {
     for (const entry of pool.comfort) {
       if (entry.lockedBy) continue;
       const key = championKey(entry.champion);
       const candidate = candidates.get(key) ?? { champion: entry.champion, impact: 0, affected: [], ownShare: 0, bannedEarlier: [] };
-      candidate.impact += entry.share;
+      impacts.set(candidate, addShare(impacts.get(candidate) ?? ZERO, entry.count, pool.games));
       candidate.affected.push({ player: pool.player, role: pool.role, count: entry.count, games: pool.games, remainingBefore: pool.remaining });
       candidates.set(key, candidate);
     }
   }
   for (const [key, candidate] of candidates) {
+    candidate.impact = toNumber(impacts.get(candidate)!);
     candidate.ownShare = own.reduce((sum, history) => sum + share(history, candidate.champion), 0);
     candidate.affected.sort((a, b) => b.count / b.games - a.count / a.games);
     candidate.bannedEarlier = games.flatMap((game) => game.actions
@@ -255,7 +292,7 @@ function rankBans(target: TeamPools, own: PlayerHistory[], games: GameDraft[], l
       .map((action) => ({ gameNumber: game.gameNumber, teamName: action.teamName })));
   }
   return [...candidates.values()]
-    .sort((a, b) => b.impact - a.impact || b.affected.length - a.affected.length || a.champion.localeCompare(b.champion))
+    .sort((a, b) => compareFractions(impacts.get(b)!, impacts.get(a)!) || b.affected.length - a.affected.length || a.champion.localeCompare(b.champion))
     .slice(0, limit);
 }
 
@@ -266,9 +303,10 @@ function topUser(histories: PlayerHistory[], champion: string, roles: LedgerOpti
     .sort((a, b) => b.count / b.games - a.count / a.games || a.player.localeCompare(b.player))[0];
 }
 
-export function pickKind(cost: number, denial: number): PickKind {
-  const costly = cost >= HIGH_SHARE;
-  const denying = denial >= HIGH_SHARE;
+/** Classifies a pick by each team's exact combined share against HIGH_SHARE. */
+export function pickKind(cost: Fraction, denial: Fraction): PickKind {
+  const costly = compareFractions(cost, HIGH_SHARE_FRACTION) >= 0;
+  const denying = compareFractions(denial, HIGH_SHARE_FRACTION) >= 0;
   if (costly && denying) return 'contested';
   if (denying) return 'deny';
   if (costly) return 'save';
@@ -282,17 +320,20 @@ function rankPicks(input: LedgerInput, pools: [TeamPools, TeamPools], lockouts: 
       for (const entry of player.comfort) if (!entry.lockedBy) champions.set(championKey(entry.champion), entry.champion);
     }
   }
+  const peaks = new Map<PickValue, Fraction>();
   const values = [...champions].filter(([key]) => !lockouts.has(key)).map(([, champion]): PickValue => {
-    const cost = input.planHistories.reduce((sum, history) => sum + share(history, champion), 0);
-    const denial = input.opponentHistories.reduce((sum, history) => sum + share(history, champion), 0);
-    return {
-      champion, cost, denial, kind: pickKind(cost, denial),
+    const cost = shareFraction(input.planHistories, champion);
+    const denial = shareFraction(input.opponentHistories, champion);
+    const value: PickValue = {
+      champion, cost: toNumber(cost), denial: toNumber(denial), kind: pickKind(cost, denial),
       owner: topUser(input.planHistories, champion, options.roles),
       rival: topUser(input.opponentHistories, champion, options.roles),
     };
+    peaks.set(value, larger(cost, denial));
+    return value;
   });
   return values
-    .sort((a, b) => Math.max(b.cost, b.denial) - Math.max(a.cost, a.denial) || a.champion.localeCompare(b.champion))
+    .sort((a, b) => compareFractions(peaks.get(b)!, peaks.get(a)!) || a.champion.localeCompare(b.champion))
     .slice(0, limit * 2);
 }
 

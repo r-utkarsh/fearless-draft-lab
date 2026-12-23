@@ -225,7 +225,7 @@ function Editor({ setup, selection, example, ledger, input }: {
 
   return <>
     <SeriesLedger original={ledger} input={input} champions={setup.champions} comparison={comparison?.data} stale={editedSinceComparison} editorId={titleId} study={studyFromInput(input)} editableRoles={!manualInput}
-      knownFormat={!!manualInput || selection.seriesId.startsWith('DEMO-')} />
+      knownFormat={input.ledgerOptions?.bestOf !== undefined} />
     <section className="panel workspace" aria-labelledby={titleId}>
       <header className="panel-head">
         <div>

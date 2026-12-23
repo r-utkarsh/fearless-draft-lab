@@ -114,7 +114,7 @@ export async function loadAnalysis(args: ParsedArgs) {
     const usable = reference.filter((r) => r.gameNumber <= compareUpTo);
     ctx.reference = compareWithReference(series, usable, Array.from({ length: compareUpTo }, (_, i) => i + 1));
   }
-  return { series, ctx, planHistories, opponentHistories, targetGame, blind, planTeam, opponent, catalog: champions.catalog };
+  return { series, ctx, planHistories, opponentHistories, targetGame, blind, planTeam, opponent, catalog: champions.catalog, bestOf: feed.bestOf };
 }
 
 export function historyLookup(players: PlayerHistory[]) {

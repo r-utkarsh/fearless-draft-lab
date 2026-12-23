@@ -11,7 +11,7 @@ export interface ChampionCount {
 }
 
 export interface UsageCounts {
-  /** Distinct finished, valid games before the cutoff in which the player appears. */
+  /** Distinct finished, valid games before the cutoff in which the player has a recorded champion. */
   games: number;
   champions: Map<string, ChampionCount>;
 }
@@ -43,7 +43,8 @@ function countUsage(history: UsageCounts, champion: string, key: string, game: G
 /**
  * Counts which champions each player used in finished, session-valid games that started before
  * `before` (ISO timestamp). Rosters carry no role column, so these are player-champion counts,
- * not role counts.
+ * not role counts. A row without a champion name is skipped: that game counts neither as one of the
+ * player's games nor for any champion, so shares cover games with a known champion.
  */
 export function buildPlayerHistories(
   rosters: RosterRow[],
@@ -61,17 +62,18 @@ export function buildPlayerHistories(
   const seen = new Set<string>();
   for (const r of rosters) {
     const h = result.get(r.playerId);
-    if (!h || !eligible.has(r.gameId)) continue;
+    const champion = r.champion.trim();
+    const key = championKey(champion);
+    if (!h || !key || !eligible.has(r.gameId)) continue;
     const dedupe = `${r.playerId}|${r.gameId}`;
     if (seen.has(dedupe)) continue;
     seen.add(dedupe);
-    const key = championKey(r.champion);
     const game = eligible.get(r.gameId)!;
-    countUsage(h, r.champion, key, game);
+    countUsage(h, champion, key, game);
     if (game.patch) {
       const patches = h.patches ??= new Map();
       const usage = patches.get(game.patch) ?? { games: 0, champions: new Map() };
-      countUsage(usage, r.champion, key, game);
+      countUsage(usage, champion, key, game);
       patches.set(game.patch, usage);
     }
   }

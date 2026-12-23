@@ -108,5 +108,6 @@ Selection (2026) the blue-side team can pick second. Player histories use only g
   on it) apart from `no prior history (unknown)`. An earlier ban does not lock a champion, and usage is familiarity, not pick
   likelihood. Confirmed denials appear only under "against stated response". In `--blind` the warnings use only earlier
   games and pre-series history.
-- Player-champion counts come from `meta/rosters.csv` (finished, valid games before the series). Roles are coach-stated,
+- Player-champion counts come from `meta/rosters.csv` (finished, valid games before the series). Rows marked `inactive`
+  (substitutes who did not play) are ignored, and a row without a champion name does not count as a game. Roles are coach-stated,
   because rosters carry no role column, so role fit is reported as unknown. Nothing is a win prediction.

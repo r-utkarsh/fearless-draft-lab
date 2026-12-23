@@ -54,6 +54,26 @@ test('the demo final supports Game 4 pools, ban pressure and plan comparison wit
   }
 });
 
+test('recorded series take their length from the feed format', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'fearless-format-test-'));
+  try {
+    writeDemoLeague(directory, { includeRegularSeason: true });
+    const series = listSeries(directory);
+    const bo3 = series.find(({ id, sessions }) => id.startsWith('DEMO-RS') && sessions[0].targets.includes(3))!;
+    const lastOfThree = await loadWorkspace({ seriesId: bo3.id, session: 1, teamId: bo3.sessions[0].teams[0].id, targetGame: 3 }, true, directory);
+    assert.equal(lastOfThree.ledgerOptions?.bestOf, 3);
+    assert.equal(ledgerFromInput(lastOfThree).gamesAfterTarget, 0, 'Game 3 of a best of 3 locks nothing for later');
+    const final = { seriesId: 'DEMO-FINAL', session: 1, teamId: 'T-OWL' };
+    const game4 = await loadWorkspace({ ...final, targetGame: 4 }, true, directory);
+    assert.equal(ledgerFromInput(game4).gamesAfterTarget, 1);
+    const game5 = await loadWorkspace({ ...final, targetGame: 5 }, true, directory);
+    assert.equal(game5.ledgerOptions?.bestOf, 5);
+    assert.equal(ledgerFromInput(game5).gamesAfterTarget, 0);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('archived scouting shows counted and excluded games without using the selected series', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'fearless-scouting-test-'));
   try {

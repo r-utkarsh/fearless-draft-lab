@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { buildPlayerHistories } from './history.ts';
-import { buildLedger, pickKind } from './ledger.ts';
+import { buildLedger, HIGH_SHARE, pickKind } from './ledger.ts';
 import { draft, FOXES, gameSpec, history, OWLS } from './test-fixtures.ts';
 import type { GameMeta, RosterRow } from './types.ts';
 
@@ -104,6 +104,44 @@ describe('series ledger', () => {
     assert.deepEqual(ledger.exposure.slice(0, 3).map((b) => b.champion), ['Vale', 'Zinc', 'Quartz']);
   });
 
+  it('ties equal combined shares exactly and applies the stated tie-breaks', () => {
+    // 4/85 + 7/85 equals 11/85, but the floating-point sum is 3e-17 smaller.
+    const wren = [history('Wren', OWLS.id, 30, {})];
+    const rivals = [
+      history('Solo', FOXES.id, 85, { Xaxis: 11 }),
+      history('Pair', FOXES.id, 85, { Yarrow: 4 }),
+      history('Duo', FOXES.id, 85, { Yarrow: 7 }),
+    ];
+    const tied = buildLedger({ games: [], targetGame: 1, planTeam: OWLS, opponent: FOXES, planHistories: wren, opponentHistories: rivals });
+    assert.deepEqual(tied.banTargets.map((b) => b.champion), ['Yarrow', 'Xaxis'], 'equal impact: more affected players first');
+    assert.equal(tied.banTargets[0].impact, tied.banTargets[1].impact, 'equal fractions report the same number');
+    const mirrored = buildLedger({ games: [], targetGame: 1, planTeam: FOXES, opponent: OWLS, planHistories: rivals, opponentHistories: wren });
+    assert.deepEqual(mirrored.exposure.map((b) => b.champion), ['Yarrow', 'Xaxis'], 'exposure uses the same rule');
+
+    const names = buildLedger({ games: [], targetGame: 1, planTeam: OWLS, opponent: FOXES, planHistories: wren, opponentHistories: [
+      history('A', FOXES.id, 85, { Bravo: 11 }), history('B', FOXES.id, 85, { Alpha: 4 }),
+      history('C', FOXES.id, 85, { Alpha: 7 }), history('D', FOXES.id, 85, { Charlie: 11 }),
+    ] });
+    assert.deepEqual(names.banTargets.map((b) => b.champion), ['Alpha', 'Bravo', 'Charlie'], 'more affected players, then name');
+    assert.deepEqual(names.pickValues.map((p) => p.champion), ['Alpha', 'Bravo', 'Charlie'], 'equal pick values fall back to name order');
+    assert.equal(new Set(names.pickValues.map((p) => p.denial)).size, 1);
+  });
+
+  it('labels an exact 15% combined share as high use', () => {
+    const wren = [history('Wren', OWLS.id, 30, {})];
+    const edge = buildLedger({ games: [], targetGame: 1, planTeam: OWLS, opponent: FOXES, planHistories: wren, opponentHistories: [
+      history('One', FOXES.id, 40, { Edge: 3 }), history('Two', FOXES.id, 40, { Edge: 3 }),
+      history('Three', FOXES.id, 20, { Under: 2, Below: 2 }), history('Four', FOXES.id, 40, { Under: 2, Below: 1 }),
+    ] });
+    const kind = Object.fromEntries(edge.pickValues.map((p) => [p.champion, p.kind]));
+    assert.equal(kind.Edge, 'deny', '3/40 + 3/40');
+    assert.equal(kind.Under, 'deny', '2/20 + 2/40');
+    assert.equal(kind.Below, 'neutral', '2/20 + 1/40 = 12.5%');
+    assert.equal(pickKind({ num: 3n, den: 20n }, { num: 0n, den: 1n }), 'save', 'exactly 15% counts');
+    assert.equal(pickKind({ num: 149n, den: 1000n }, { num: 3n, den: 20n }), 'deny', '14.9% does not');
+    assert.equal(HIGH_SHARE, 0.15);
+  });
+
   it('weighs pick cost against denial value', () => {
     const kind = Object.fromEntries(ledger.pickValues.map((p) => [p.champion, p.kind]));
     assert.equal(kind.Vale, 'save');
@@ -115,7 +153,7 @@ describe('series ledger', () => {
     const quartz = ledger.pickValues.find((p) => p.champion === 'Quartz')!;
     assert.deepEqual(quartz.owner, { player: 'Tor', role: undefined, count: 4, games: 20 });
     assert.deepEqual(quartz.rival, { player: 'Lux', role: undefined, count: 2, games: 8 });
-    assert.equal(pickKind(0.05, 0.05), 'neutral');
+    assert.equal(pickKind({ num: 1n, den: 20n }, { num: 1n, den: 20n }), 'neutral');
   });
 
   it('orders players by coach-set role and knows when nothing carries forward', () => {

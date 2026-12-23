@@ -12,6 +12,7 @@ import { compareFromInput, setupFromInput, type WorkspaceInput } from './workspa
 import type { CompareRequest, ExampleCase, Selection, SeriesOption, TeamContext, TeamOption } from './workspace-types.ts';
 import { ARCHIVE_FILE, readDraftArchive } from './draft-archive.ts';
 import { scoutLeague, type ScoutQuery } from './scouting.ts';
+import type { LedgerOptions } from './ledger.ts';
 
 export async function loadScoutReport(query: ScoutQuery, dataDir?: string) {
   if (!existsSync(ARCHIVE_FILE)) throw new UsageError('Run npm run ingest to prepare the local draft archive.');
@@ -79,13 +80,14 @@ export async function loadWorkspace(selection: Selection, blind: boolean, demoDi
     });
     throw new UsageError(`${reasons.join(' ')} Game ${targetGame} preparation needs every earlier draft, so choose an earlier target game or another series.`);
   }
-  const { ctx, ...analysis } = input;
+  const { ctx, bestOf, ...analysis } = input;
+  const ledgerOptions: LedgerOptions = { ...(bestOf !== undefined && { bestOf }), ...(fictional && { roles: DEMO_ROLES }) };
   return {
     ...analysis,
     series: { ...input.series, games: input.series.games.filter((game) => game.gameNumber <= (blind ? targetGame - 1 : targetGame)) },
     targetSides: ctx.targetSides,
     reference: ctx.reference,
-    ledgerOptions: fictional ? { bestOf: 5, roles: DEMO_ROLES } : undefined,
+    ledgerOptions,
   };
 }
 

@@ -43,7 +43,7 @@ export function PrepSheet({ ledger, study, shortlist, note, edited, stale, known
           </li>
         ))}</ul> : <p>No open candidates meet the history threshold.</p>}
       </section>}
-      {(!knownFormat || ledger.gamesAfterTarget > 0) && <section>
+      {ledger.gamesAfterTarget > 0 && <section>
         <h2>Pick cost and denial</h2>
         <p>Combined shares of players’ prior games</p>
         {ledger.pickValues.length ? <ul>{ledger.pickValues.slice(0, 5).map((pick) => (
