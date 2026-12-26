@@ -4,6 +4,8 @@
 
 The local app reconstructs drafts from game boundaries and event order. Reversals remove the action they reference. Team IDs determine who picked or banned a champion and which completed-game picks lock it for both teams. Feed and metadata side labels are checked independently. A mismatch limits side-dependent conclusions, and an unresolved earlier draft blocks preparation for later games.
 
+For a finished game with ten roster-verified picks and a unique draft order, the app can preserve pick lockouts even when the event feed omits bans. It checks the matching GRID game-start snapshot and any independently verified local draft reference. The app labels recovered actions, confirmed empty slots, and unverified ban slots. If sources disagree on a ban's phase, that ban is excluded from phase-specific counts. An unverified ban can leave an earlier pick swap or recorded outcome undetermined.
+
 Map side and draft order are kept separate. Under First Selection, used in pro play from 2026, the team with priority chooses either a map side or the first pick, so the blue-side team can draft second. Slot order comes from the recorded actions. Before a draft, the app shows the target game's map side from match metadata and does not infer who picks first. In upcoming-series mode, the coach chooses which team picks first in each game.
 
 In blind mode, the local loader stops at the verified end of the game before the target. The fictional Pages build loads a separate pre-draft file and fetches the recorded draft on reveal. Upcoming-series mode validates coach-entered actions in standard draft order. Partial drafts produce lockouts only for the entered picks.

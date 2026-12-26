@@ -1,3 +1,4 @@
+import { recoverShortDraft, resolveMissingBans, type DraftRecoveryReference } from './draft-recovery.ts';
 import type {
   DraftAction,
   DraftKind,
@@ -126,6 +127,7 @@ export function parseFeed(events: Iterable<FeedEvent>): ParsedFeed {
           startOrder: s.startCount,
           startedSequence: ev.envelopeSequence,
           draft: s.pending,
+          startedDraft: ev.startedDraft,
           ended: false,
           issues: gameIssues,
         });
@@ -194,18 +196,18 @@ function undoReversal(
 }
 
 /** Structural checks for one draft. Twenty actions is a validation check, not a splitting rule. */
-export function validateDraft(draft: FeedDraftAction[], gameId: string): Issue[] {
+export function validateDraft(draft: FeedDraftAction[], gameId: string, allowMissingBans = false): Issue[] {
   const issues: Issue[] = [];
   const err = (code: string, message: string) => issues.push({ severity: 'error', code, message, gameId });
-  if (draft.length !== EXPECTED_DRAFT_ACTIONS) err('draft-length', `draft has ${draft.length} actions, expected ${EXPECTED_DRAFT_ACTIONS}`);
+  if (!allowMissingBans && draft.length !== EXPECTED_DRAFT_ACTIONS) err('draft-length', `draft has ${draft.length} actions, expected ${EXPECTED_DRAFT_ACTIONS}`);
   const picks = draft.filter((a) => a.kind === 'pick').length;
-  if (picks !== 10 || draft.length - picks !== 10) err('draft-shape', `draft has ${picks} picks and ${draft.length - picks} bans, expected 10 and 10`);
+  if (picks !== 10 || (allowMissingBans ? draft.length - picks > 10 : draft.length - picks !== 10)) err('draft-shape', `draft has ${picks} picks and ${draft.length - picks} bans, expected 10 picks and ${allowMissingBans ? 'at most ' : ''}10 bans`);
   const teams = new Set(draft.map((a) => a.teamId));
   if (teams.size !== 2) err('draft-teams', `draft has ${teams.size} acting team(s), expected 2`);
   for (const team of teams) {
     const tp = draft.filter((a) => a.teamId === team && a.kind === 'pick').length;
     const tb = draft.filter((a) => a.teamId === team && a.kind === 'ban').length;
-    if (tp !== 5 || tb !== 5) err('draft-team-shape', `team ${team} has ${tp} picks and ${tb} bans, expected 5 and 5`);
+    if (tp !== 5 || (allowMissingBans ? tb > 5 : tb !== 5)) err('draft-team-shape', `team ${team} has ${tp} picks and ${tb} bans, expected 5 picks and ${allowMissingBans ? 'at most ' : ''}5 bans`);
   }
   const seqs = draft.map((a) => a.draftSequence);
   if (seqs.some((q, i) => q !== i + 1)) err('draft-sequence', `draftActions sequence numbers are not 1..${draft.length} in source order: ${seqs.join(',')}`);
@@ -226,7 +228,7 @@ export function validateDraft(draft: FeedDraftAction[], gameId: string): Issue[]
 export function reconcileSeries(
   parsed: ParsedFeed,
   meta: GameMeta[],
-  options: { seriesId: string; session: number; rosters?: RosterRow[] },
+  options: { seriesId: string; session: number; rosters?: RosterRow[]; reference?: DraftRecoveryReference },
 ): SeriesDrafts {
   const { seriesId, session } = options;
   const issues: Issue[] = [...parsed.issues];
@@ -259,7 +261,6 @@ export function reconcileSeries(
       return { gameNumber: row.gameNumber, gameId: row.gameId, patch: row.patch, startedAt: row.startedAt, teams: row.teams, winnerTeamId: row.winnerTeamId, actions: [], status: 'unresolved', sideCheck: 'not-checked', issues: gameIssues };
     }
     for (const i of fg.issues) gameIssues.push({ ...i, gameNumber: row.gameNumber });
-    for (const i of validateDraft(fg.draft, row.gameId)) gameIssues.push({ ...i, gameNumber: row.gameNumber });
     if (fg.startOrder !== row.gameNumber) add('error', 'game-order-mismatch', `game started #${fg.startOrder} in the feed but is game ${row.gameNumber} in metadata`);
     if (!fg.ended) add('error', 'game-not-ended', 'the feed has no series-ended-game for this game');
     if (fg.winnerTeamId && row.winnerTeamId && fg.winnerTeamId !== row.winnerTeamId) {
@@ -269,15 +270,18 @@ export function reconcileSeries(
     const teamById = new Map(row.teams.map((t) => [t.id, t]));
     const sideMismatch = new Set<string>();
     const unknownTeams = new Set<string>();
-    const roster = (options.rosters ?? []).filter((r) => r.gameId === row.gameId);
-    const actions: DraftAction[] = fg.draft.map((a, i) => {
+    const roster = (options.rosters ?? []).filter((r) => r.seriesId === seriesId && r.session === session && r.gameId === row.gameId);
+    const recovery = !gameIssues.some(({ severity }) => severity === 'error') ? recoverShortDraft(fg, row, roster) : undefined;
+    const draft = recovery?.actions ?? fg.draft;
+    for (const i of validateDraft(draft, row.gameId, Boolean(recovery))) gameIssues.push({ ...i, gameNumber: row.gameNumber });
+    const actions: DraftAction[] = draft.map((a, i) => {
       const team = teamById.get(a.teamId);
       if (!team) unknownTeams.add(a.teamId);
       const metaSide: Side | undefined = team?.side;
       if (team && metaSide && a.feedSide !== metaSide) sideMismatch.add(`${team.name}: feed says ${a.feedSide ?? 'none'}, metadata says ${metaSide}`);
       const player = a.kind === 'pick' ? roster.find((r) => r.teamId === a.teamId && r.champion === a.champion) : undefined;
       return {
-        slot: i + 1,
+        slot: recovery?.slots[i] ?? i + 1,
         kind: a.kind,
         teamId: a.teamId,
         teamName: team?.name ?? a.teamName,
@@ -285,6 +289,7 @@ export function reconcileSeries(
         draftSequence: a.draftSequence,
         envelopeSequence: a.envelopeSequence,
         eventId: a.eventId,
+        ...(a.source && { source: a.source }),
         feedSide: a.feedSide,
         metaSide,
         player: player?.playerName,
@@ -298,8 +303,23 @@ export function reconcileSeries(
     const metaSidesKnown = row.teams.every((t) => t.side !== undefined);
     const sideCheck = sideMismatch.size > 0 ? 'conflict' : metaSidesKnown && actions.length > 0 ? 'agree' : 'not-checked';
 
-    const status = gameIssues.some((i) => i.severity === 'error') ? 'unresolved' : gameIssues.length > 0 ? 'flagged' : 'ok';
-    return { gameNumber: row.gameNumber, gameId: row.gameId, patch: row.patch, startedAt: row.startedAt, teams: row.teams, winnerTeamId: row.winnerTeamId, actions, status, sideCheck, issues: gameIssues };
+    const game: GameDraft = { gameNumber: row.gameNumber, gameId: row.gameId, patch: row.patch, startedAt: row.startedAt, teams: row.teams, winnerTeamId: row.winnerTeamId, actions, status: gameIssues.some((i) => i.severity === 'error') ? 'unresolved' : 'ok', sideCheck, issues: gameIssues };
+    if (recovery) {
+      const fromSnapshot = actions.filter(({ source }) => source === 'grid-start-snapshot').map(({ slot }) => slot);
+      if (fromSnapshot.length) add('warning', 'grid-start-snapshot-bans', `Recovered ban slots ${fromSnapshot.join(', ')} from the GRID game-start snapshot.`);
+      if (recovery.missingBans.length) {
+        game.missingBans = recovery.missingBans;
+        if (options.reference) resolveMissingBans(game, options.reference);
+        const fromReference = game.actions.filter(({ source }) => source === 'independent-reference').map(({ slot }) => slot);
+        if (fromReference.length) add('warning', 'independent-reference-bans', `Recovered ban slots ${fromReference.join(', ')} from the independent draft record.`);
+        const unknown = game.missingBans.filter(({ confirmedEmpty }) => !confirmedEmpty).map(({ slot }) => slot);
+        const empty = game.missingBans.filter(({ confirmedEmpty }) => confirmedEmpty).map(({ slot }) => slot);
+        if (unknown.length) add('warning', 'unrecorded-bans', `No ban is recorded in slots ${unknown.join(', ')}. All ten picks are verified against the GRID rosters.`);
+        if (empty.length) add('warning', 'empty-bans', `The independent record confirms empty ban slots ${empty.join(', ')}.`);
+      }
+    }
+    if (game.status === 'ok' && gameIssues.length) game.status = 'flagged';
+    return game;
   });
 
   return { seriesId, session, games, reversalsApplied: parsed.reversalsApplied, issues };

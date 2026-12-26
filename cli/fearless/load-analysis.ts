@@ -5,7 +5,7 @@ import { catalogFromDataDragon, catalogFromGridCharacters, type ChampionCatalog 
 import { loadCharacterRows, loadGames, loadRosters, loadSeriesIndex, readFeedEvents, resolveDataDir } from './grid-source.ts';
 import { buildPlayerHistories, playerKey, type PlayerHistory, type PlayerRef } from './history.ts';
 import { parseFeed, reconcileSeries } from './parse.ts';
-import { compareWithReference, parseReference, ReferenceError } from './reference.ts';
+import { compareWithReference, parseReference, ReferenceError, type ReferenceAction } from './reference.ts';
 import type { ReportContext } from './report.ts';
 import type { GameMeta, MetaTeam, RosterRow } from './types.ts';
 
@@ -79,11 +79,26 @@ export async function loadAnalysis(args: ParsedArgs) {
   if (blind && !feed.stoppedAtBoundary) {
     throw new Error(`blind mode: the feed has no series-ended-game for Game ${targetGame - 1} (${stopAfterGameEnd!.gameId}) in session ${session}; refusing to continue because the Game ${targetGame} boundary cannot be verified`);
   }
-  const series = reconcileSeries(parseFeed(feed.events), seriesMeta, { seriesId, session, rosters: seriesRosters });
+  const referenceFile = single(args, 'reference');
+  const compareUpTo = blind ? targetGame - 1 : targetGame;
+  let reference: ReferenceAction[] | undefined;
+  if (referenceFile) {
+    // Hidden reference rows are discarded before validation or draft recovery.
+    try {
+      reference = parseReference(fs.readFileSync(referenceFile, 'utf8'), blind ? { maxGame: compareUpTo } : {});
+    } catch (e) {
+      if (e instanceof ReferenceError) throw new UsageError(`--reference ${referenceFile}: ${e.message}`);
+      throw e;
+    }
+  }
+  const champions = loadChampionCatalog(dataDir, single(args, 'champions'), earlierMeta);
+  const series = reconcileSeries(parseFeed(feed.events), seriesMeta, {
+    seriesId, session, rosters: seriesRosters,
+    reference: reference && { actions: reference, champions: champions.catalog.byKey },
+  });
 
   const { planTeam, opponent } = resolveTeam(allMetaRows[0].teams.map((t) => ({ id: t.id, name: t.name })), single(args, 'team', true));
   const cutoff = (blind && earlierMeta.length ? earlierMeta : allMetaRows).map((g) => g.startedAt).sort()[0];
-  const champions = loadChampionCatalog(dataDir, single(args, 'champions'), earlierMeta);
 
   const planPlayers = seriesPlayers(rosters, seriesId, session, planTeam.id, targetGame);
   const opponentPlayers = seriesPlayers(rosters, seriesId, session, opponent.id, targetGame);
@@ -91,7 +106,6 @@ export async function loadAnalysis(args: ParsedArgs) {
   const planHistories = planPlayers.map((p) => histories.get(p.playerId)!);
   const opponentHistories = opponentPlayers.map((p) => histories.get(p.playerId)!);
 
-  const referenceFile = single(args, 'reference');
   const ctx: ReportContext = {
     seriesId, event: index.event, stage: index.stage, planTeam, opponent, targetGame, blind, referenceFile,
     targetSides: targetMeta?.teams.map((t) => ({ id: t.id, name: t.name, side: t.side })),
@@ -99,21 +113,7 @@ export async function loadAnalysis(args: ParsedArgs) {
     championNote: champions.note,
     feedStoppedAfter: blind ? `Game ${targetGame - 1} series-ended-game (${stopAfterGameEnd!.gameId})` : undefined,
   };
-  if (referenceFile) {
-    // Blind mode: reference rows for the target game and later are dropped inside the parser before any
-    // row validation, so they cannot fail the run, appear in diagnostics or reach the comparison.
-    // Non-blind mode validates the whole file.
-    const compareUpTo = blind ? targetGame - 1 : targetGame;
-    let reference;
-    try {
-      reference = parseReference(fs.readFileSync(referenceFile, 'utf8'), blind ? { maxGame: compareUpTo } : {});
-    } catch (e) {
-      if (e instanceof ReferenceError) throw new UsageError(`--reference ${referenceFile}: ${e.message}`);
-      throw e;
-    }
-    const usable = reference.filter((r) => r.gameNumber <= compareUpTo);
-    ctx.reference = compareWithReference(series, usable, Array.from({ length: compareUpTo }, (_, i) => i + 1));
-  }
+  if (reference) ctx.reference = compareWithReference(series, reference, Array.from({ length: compareUpTo }, (_, i) => i + 1));
   return { series, ctx, planHistories, opponentHistories, targetGame, blind, planTeam, opponent, catalog: champions.catalog, bestOf: feed.bestOf };
 }
 

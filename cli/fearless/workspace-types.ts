@@ -95,7 +95,8 @@ export interface PlanComparison {
 }
 
 export interface RecordedComparison {
-  actions: Pick<DraftAction, 'slot' | 'metaSide' | 'teamName' | 'kind' | 'champion' | 'player'>[];
+  actions: Pick<DraftAction, 'slot' | 'metaSide' | 'teamName' | 'kind' | 'champion' | 'player' | 'source'>[];
+  draftNotes?: string[];
   actionsChecked: number;
   firstConflictSlot: number | undefined;
   /** Recorded bans of champions the edited scenario already locks: set aside, the replay continues. */

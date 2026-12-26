@@ -3,7 +3,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
 import { parseCsv } from './csv.ts';
-import type { FeedEvent, GameMeta, RosterRow, Side } from './types.ts';
+import type { FeedDraftAction, FeedEvent, GameMeta, RosterRow, Side } from './types.ts';
 
 /**
  * Reads GRID data in place from STL_DATA_DIR. Nothing is copied or cached into the project.
@@ -100,9 +100,41 @@ interface RawEvent {
   type: string;
   actor?: { id?: string; state?: { name?: string; side?: string } };
   target?: { id?: string; state?: { name?: string } };
-  seriesState?: { format?: unknown };
+  includesFullState?: boolean;
+  seriesState?: { format?: unknown; games?: RawSnapshotGame[] };
   seriesStateDelta?: { games?: { id?: string; draftActions?: { sequenceNumber?: number }[] }[] };
   revertedEventId?: string;
+}
+
+interface RawSnapshotGame {
+  id?: string;
+  teams?: { id?: string; name?: string; side?: string }[];
+  draftActions?: {
+    sequenceNumber?: number;
+    type?: string;
+    drafter?: { id?: string };
+    draftable?: { id?: string; name?: string };
+  }[];
+}
+
+function gameStartDraft(event: RawEvent, envelopeSequence: number, occurredAt: string): FeedDraftAction[] | undefined {
+  if (event.type !== 'series-started-game' || event.includesFullState !== true || !event.target?.id) return;
+  const games = event.seriesState?.games?.filter((game) => game.id === event.target!.id);
+  if (games?.length !== 1) return;
+  const game = games[0];
+  if (!game.draftActions?.length) return;
+  const actions: FeedDraftAction[] = [];
+  for (const action of game.draftActions) {
+    const team = game.teams?.find((team) => team.id === action.drafter?.id);
+    const { draftable, sequenceNumber, type } = action;
+    if (!team?.id || !draftable?.id || !draftable.name || !Number.isInteger(sequenceNumber) || (type !== 'ban' && type !== 'pick')) return;
+    actions.push({
+      eventId: event.id, envelopeSequence, occurredAt, draftSequence: sequenceNumber, kind: type,
+      teamId: team.id, teamName: team.name ?? '', feedSide: team.side,
+      championId: draftable.id, champion: draftable.name, deltaGameId: game.id, source: 'grid-start-snapshot',
+    });
+  }
+  return actions;
 }
 
 /** Maximum series length from a GRID series format such as `best-of-3`; undefined when absent or unrecognised. */
@@ -168,6 +200,7 @@ export async function readFeedEvents(dir: string, relFile: string, options: Feed
           targetName: ev.target?.state?.name,
           deltaGameId: game?.id,
           draftSequence: game?.draftActions?.[0]?.sequenceNumber,
+          startedDraft: gameStartDraft(ev, env.sequenceNumber, env.occurredAt),
           revertedEventId: ev.revertedEventId,
         });
         if (stop && ev.type === 'series-ended-game' && Math.max(session, 1) === stop.session && ev.target?.id === stop.gameId) {

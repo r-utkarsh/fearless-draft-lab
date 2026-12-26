@@ -146,9 +146,12 @@ function findingText(f: ResponseFinding): string {
     case 'denied-by-opponent-ban': return `${c}: DENIED - opponent ban at ${describeAction(f.action!)}`;
     case 'denied-by-opponent-pick': return `${c}: DENIED - opponent pick at ${describeAction(f.action!)}`;
     case 'untouched': return `${c}: not banned or picked by anyone in this response`;
-    case 'undetermined': return f.referenceAction
-      ? `${c}: UNDETERMINED - only touched after the first conflict (reference only: ${describeAction(f.referenceAction)})`
-      : `${c}: UNDETERMINED - untouched in the legal slots before the first conflict; later slots are not a valid counterfactual`;
+    case 'undetermined': {
+      if (f.unrecordedBan) return `${c}: UNDETERMINED because a ban slot has no record`;
+      return f.referenceAction
+        ? `${c}: UNDETERMINED - only touched after the first conflict (reference only: ${describeAction(f.referenceAction)})`
+        : `${c}: UNDETERMINED - untouched in the legal slots before the first conflict; later slots are not a valid counterfactual`;
+    }
   }
 }
 
@@ -157,7 +160,7 @@ const VERDICT: Record<ResponseEvaluation['verdict'], string> = {
   denied: 'DENIED by an explicit action in this response',
   'assignment-mismatch': 'NOT AS PLANNED - no denial, but the plan team gave a plan champion to a different player',
   'not-denied': 'NOT DENIED by this response at team level (availability only; not a win prediction)',
-  undetermined: 'UNDETERMINED - the response is not a valid counterfactual past its first conflict',
+  undetermined: 'UNDETERMINED from the available draft actions',
 };
 
 function formatResponse(s: ScenarioResult, target: number): string[] {
@@ -170,7 +173,7 @@ function formatResponse(s: ScenarioResult, target: number): string[] {
   }
   if (r.conflict) {
     lines.push(`    first conflict: ${describeConflict(r.conflict)}`);
-    lines.push(`    slots ${r.conflict.action.slot}-${r.conflict.action.slot + r.referenceActions.length - 1} are reference evidence only, not a valid counterfactual.`);
+    lines.push(`    recorded slots ${r.conflict.action.slot}-${r.referenceActions.at(-1)!.slot} are reference evidence only, not a valid counterfactual.`);
   }
   for (const e of s.response) {
     lines.push(`    Plan ${e.plan.id}: ${VERDICT[e.verdict]}`);

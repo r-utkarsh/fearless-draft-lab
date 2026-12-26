@@ -71,6 +71,7 @@ export function PrepSheet({ ledger, study, shortlist, note, edited, stale, known
     </section>}
     <footer>Comfort picks require at least {ledger.minGames} prior games. {study.drafts.length} earlier drafts, {study.actions} actions, {study.issueCount} reported issues.
       {!!study.reference?.compared && <> Independent draft check matched {study.reference.matched}/{study.reference.compared} actions.</>}
+      {ledger.board.flatMap((game) => game.draftNotes?.map((note) => <p key={game.gameNumber + note}>Game {game.gameNumber} · {note}</p>) ?? [])}
     </footer>
   </article>
 }

@@ -3,7 +3,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { scan } from '../release-gate.ts';
+import { pathFindings, scan } from '../release-gate.ts';
+
+test('the release gate catches starter indexes copied outside the original directories', () => {
+  for (const file of ['Series.csv', 'copy/Games.csv', 'assets/rosters.csv']) {
+    assert.ok(pathFindings(file).some((f) => f.kind === 'data-metadata'), file);
+  }
+  for (const file of ['raw_data/copy.csv', 'VAL/copy.csv', 'val-ability-supplements/renamed.zip']) {
+    assert.ok(pathFindings(file).some((f) => f.kind === 'data-dir'), file);
+  }
+  assert.deepEqual(pathFindings('docs/reference-example.csv'), []);
+});
 
 test('the release gate flags build-machine paths and non-fictional series in published files', () => {
   const root = mkdtempSync(join(tmpdir(), 'fearless-gate-'));

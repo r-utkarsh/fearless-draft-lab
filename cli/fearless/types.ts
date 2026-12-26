@@ -27,6 +27,8 @@ export interface FeedEvent {
   deltaGameId?: string;
   /** `seriesStateDelta.games[0].draftActions[0].sequenceNumber`. */
   draftSequence?: number;
+  /** A full snapshot for this game on its start event. Later snapshots are excluded. */
+  startedDraft?: FeedDraftAction[];
   /** Present on `!` reversal events: the id of the event being reversed. */
   revertedEventId?: string;
 }
@@ -43,6 +45,7 @@ export interface FeedDraftAction {
   championId: string;
   champion: string;
   deltaGameId?: string;
+  source?: 'grid-start-snapshot';
 }
 
 export interface FeedGame {
@@ -52,6 +55,7 @@ export interface FeedGame {
   startOrder: number;
   startedSequence: number;
   draft: FeedDraftAction[];
+  startedDraft?: FeedDraftAction[];
   winnerTeamId?: string;
   ended: boolean;
   issues: Issue[];
@@ -96,7 +100,7 @@ export interface RosterRow {
 }
 
 export interface DraftAction {
-  /** 1-based position in draft order, after reversals, in source order. */
+  /** 1-based position in draft order. Unrecorded ban slots remain gaps. */
   slot: number;
   kind: DraftKind;
   teamId: string;
@@ -105,6 +109,7 @@ export interface DraftAction {
   draftSequence?: number;
   envelopeSequence?: number;
   eventId?: string;
+  source?: 'grid-start-snapshot' | 'independent-reference';
   /** Side label as reported by the feed. */
   feedSide?: string;
   /** Side of the acting team according to game metadata. */
@@ -132,6 +137,10 @@ export interface GameDraft {
   teams: MetaTeam[];
   winnerTeamId?: string;
   actions: DraftAction[];
+  /** Ban slots with no observed action. An independent record can confirm the slot was empty. */
+  missingBans?: { slot: number; teamId: string; confirmedEmpty: boolean }[];
+  /** The sources disagree on where observed bans fell in draft order. */
+  banOrderDisputed?: boolean;
   status: DraftStatus;
   sideCheck: SideCheck;
   issues: Issue[];

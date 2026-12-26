@@ -111,7 +111,7 @@ export function compareWithReference(series: SeriesDrafts, reference: ReferenceA
     }
     result.gamesCompared.push(n);
     const sideVerified = game.sideCheck === 'agree';
-    const slots = Math.max(ref.length, game.actions.length, ...ref.map((r) => r.slot));
+    const slots = Math.max(...game.actions.map(({ slot }) => slot), ...ref.map(({ slot }) => slot));
 
     if (sideVerified) {
       result.sideVerifiedGames.push(n);
@@ -127,6 +127,8 @@ export function compareWithReference(series: SeriesDrafts, reference: ReferenceA
     for (let s = 1; s <= slots; s++) {
       const a = game.actions.find((x) => x.slot === s);
       const r = ref.find((x) => x.slot === s);
+      // The independent record supplied these facts. Counting them here would compare it to itself.
+      if (a?.source === 'independent-reference' || game.missingBans?.some(({ slot, confirmedEmpty }) => slot === s && confirmedEmpty)) continue;
       if (sideVerified) result.compared++;
       else inconclusive.compared++;
       if (!a || !r) {

@@ -58,6 +58,8 @@ export interface ResponseFinding {
   action?: DraftAction;
   /** When undetermined: the later historical action touching this champion (reference only). */
   referenceAction?: DraftAction;
+  /** An unrecorded ban could have touched this otherwise unseen champion. */
+  unrecordedBan?: true;
 }
 
 export type ResponseVerdict = 'blocked-before-draft' | 'denied' | 'assignment-mismatch' | 'not-denied' | 'undetermined';
@@ -93,12 +95,14 @@ export function evaluateAgainstResponse(
 ): ResponseEvaluation {
   const replay = replayGame(response, lockouts);
   const before = evaluateBeforeDraft(plan, lockouts, () => undefined);
+  const unrecordedBans = response.missingBans?.some(({ confirmedEmpty }) => !confirmedEmpty);
   const findings: ResponseFinding[] = plan.slots.map((slot) => {
     const key = championKey(slot.champion);
     const action = replay.validActions.find((a) => championKey(a.champion) === key);
     if (action) return { slot, outcome: classify(action, slot, planTeamId), action };
     const referenceAction = replay.referenceActions.find((a) => championKey(a.champion) === key);
     if (referenceAction) return { slot, outcome: 'undetermined', referenceAction };
+    if (replay.valid && unrecordedBans) return { slot, outcome: 'undetermined', unrecordedBan: true };
     return { slot, outcome: replay.valid ? 'untouched' : 'undetermined' };
   });
 

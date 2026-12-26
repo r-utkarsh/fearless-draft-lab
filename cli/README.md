@@ -82,9 +82,12 @@ Selection (2026) the blue-side team can pick second. Player histories use only g
 ## What it does
 
 - **Parse** (`fearless/parse.ts`): drafts are buffered until the next `series-started-game` and must carry that game's id in
-  `seriesStateDelta`. Reversals are undone only through `revertedEventId`; otherwise the draft is unresolved. Twenty actions,
-  10/10 picks/bans and `draftActions` sequence 1..20 are validation checks, not splitting rules. Feed sides and metadata sides
-  are kept separately and mismatches are flagged, never flipped. Games 1..N-1 must be complete, valid and in the same session.
+  `seriesStateDelta`. Reversals are undone only through `revertedEventId`. A finished draft with all ten picks verified against
+  the roster can recover omitted bans from a matching GRID game-start snapshot, or retain gaps if the remaining actions have a
+  unique slot order. An independent local reference can fill or confirm an empty ban slot when the records agree. Use `None`
+  as the champion for a confirmed empty slot in the reference CSV. Unknown bans can limit earlier pick edits and recorded
+  outcomes. An unresolved earlier game blocks preparation. Feed sides and metadata sides are kept separately and mismatches
+  are flagged. Games 1..N-1 must be valid and in the same session.
   When feed and metadata sides disagree in a game, side-dependent conclusions are withheld: drafts show `side?`, the
   reference comparison scores only kind and champion for that game (and reports which source its sides agree with), and the
   target-side note is INCONCLUSIVE. Lockouts and who banned or picked what are keyed by team id and still apply. In such a

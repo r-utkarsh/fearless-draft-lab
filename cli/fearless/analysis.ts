@@ -81,7 +81,7 @@ export interface CompareResult {
  * target must pass the prerequisite gate, otherwise no Game N evaluation is produced.
  */
 export function compareScenarios(input: CompareInput): CompareResult {
-  const { series, planTeamId, targetGame, plans } = input;
+  const { series, planTeamId, targetGame, plans, edit } = input;
   const prerequisiteIssues = checkPrerequisites(series, targetGame);
   const earlierGames = series.games.filter((g) => g.gameNumber < targetGame);
   const result: CompareResult = { prerequisiteIssues, earlierGames, denialEvidence: new Map() };
@@ -104,12 +104,16 @@ export function compareScenarios(input: CompareInput): CompareResult {
 
   result.historical = runScenario('historical', earlierGames, input, response, []);
 
-  if (input.edit) {
+  if (edit) {
     try {
-      const applied = applyEdit(earlierGames, input.edit);
+      const applied = applyEdit(earlierGames, edit);
       const editedReplay = replaySeries(applied.games);
+      const incomplete = earlierGames.find((game) => game.gameNumber >= edit.gameNumber && game.missingBans?.some(({ confirmedEmpty }) => !confirmedEmpty));
+      if (editedReplay.legal && incomplete) {
+        throw new EditError(`Game ${incomplete.gameNumber} has unrecorded bans, so the replacement champion's legality cannot be verified. Compare without an edit or supply a verified draft reference.`);
+      }
       const diff = diffLockouts(result.historical.replay.lockouts, editedReplay.lockouts);
-      result.editInfo = { edit: input.edit, original: applied.original, edited: applied.edited, ...diff };
+      result.editInfo = { edit, original: applied.original, edited: applied.edited, ...diff };
       result.edited = runScenario('edited', applied.games, input, response, [applied.original.champion]);
     } catch (e) {
       if (e instanceof EditError) result.editError = e.message;

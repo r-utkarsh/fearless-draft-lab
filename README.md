@@ -35,7 +35,7 @@ Open the localhost URL Vite prints. Set the dataset path to your own copy. The e
 
 For a local preset, provide an example in `local-data/example.json` with a `label`, `selection`, `edit`, and `plans`. The local example and GRID files stay outside the fictional Pages build.
 
-The workspace reuses the CLI analysis. Player roles are coach-stated, and prior usage counts describe familiarity. When a local independent reference is available, the footer shows matching draft actions. The app serves results locally from your dataset and keeps the source files outside the built frontend.
+The workspace reuses the CLI analysis. Player roles are coach-stated, and prior usage counts describe familiarity. When GRID omits bans from an otherwise verified draft, the ledger can still show the pick lockouts. Add a verified CSV in `local-data/references/` to resolve missing bans where the records agree. Unverified bans can limit pick edits and recorded outcomes. The app serves results locally from your dataset and keeps the source files outside the built frontend. [Reference CSV instructions](cli/README.md)
 
 Run `npm.cmd run ingest` once with the local dataset configured to enable **Game 3+ shift** and historical **Evidence**. The importer writes the ignored `local-data/drafts.json`. Run `npm.cmd run validate:recall` for the held-out comparison and `npm.cmd run validate:references` when local reference CSVs are available. The fictional Pages demo includes its own generated league history.
 

@@ -1,6 +1,7 @@
 import { compareScenarios } from './analysis.ts';
 import { UsageError } from './args.ts';
 import { validateChampionInputs, type ChampionCatalog } from './champions.ts';
+import { draftRecoveryNotes } from './draft-recovery.ts';
 import { playerKey, type PlayerHistory } from './history.ts';
 import { buildLedger, type Ledger, type LedgerOptions } from './ledger.ts';
 import { describeConflict } from './report.ts';
@@ -179,9 +180,10 @@ export function compareFromInput(request: CompareRequest, input: WorkspaceInput)
   const target = result.targetGame;
   if (!replay || !target) throw new UsageError(result.responseUnavailable ?? 'The recorded draft is unavailable.');
   return {
-    actions: target.actions.map(({ slot, metaSide, teamName, kind, champion, player }) => ({
-      slot, metaSide: target.sideCheck === 'agree' ? metaSide : undefined, teamName, kind, champion, player,
+    actions: target.actions.map(({ slot, metaSide, teamName, kind, champion, player, source }) => ({
+      slot, metaSide: target.sideCheck === 'agree' ? metaSide : undefined, teamName, kind, champion, player, source,
     })),
+    draftNotes: draftRecoveryNotes(target),
     actionsChecked: replay.validActions.length,
     firstConflictSlot: replay.conflict?.action.slot,
     freedBanSlots: replay.freedBans.map((action) => action.slot),

@@ -3,8 +3,8 @@
  *
  *   node cli/release-gate.ts [--dist dist-pages] [--data <GRID data dir>] [--history]
  *
- * Structural checks (always), over tracked files (`git ls-files`) and every file in --dist: no `local-data/`,
- * no raw feeds (`*.zst`, `*.jsonl`, `events_*.json*`), no `meta/` or `lol/` data directories, no `.env*` files.
+ * Structural checks cover tracked and unignored source files and every file in --dist. They check for
+ * raw feeds, GRID metadata, local-data files, environment files and known local reports.
  * In --dist, every `sample/*.json` series id must be fictional, the test-fixture marker must not appear, and text
  * files must not contain absolute build-machine paths.
  *
@@ -32,6 +32,8 @@ const FIXTURE_MARKER = /leakmarker/gi;
 /** Absolute build-machine paths (Windows user or temp folders, Unix temp or home folders) in published files. */
 const LOCAL_PATH = /[A-Za-z]:\\\\?(?:Users|Windows)\\\\?|(?<![\w.])\/(?:tmp|home|Users|var\/folders)\/|AppData|fearless-pages-/g;
 const DATA_FILES = ['lol/series.csv', 'meta/games.csv', 'meta/rosters.csv'];
+const DATA_DIRECTORIES = new Set(['stl-hackathon-2026-grid-starter', 'raw_data', 'meta', 'lol', 'val', 'val-ability-supplements']);
+const DATA_METADATA = new Set(['series.csv', 'games.csv', 'rosters.csv', 'characters.csv', 'players.csv', 'teams.csv', 'tournaments.csv']);
 const MIN_NAME_LENGTH = 3;
 const SKIPPED_FILES = new Set(['package-lock.json']);
 const BINARY_EXTENSIONS = new Set([
@@ -79,7 +81,7 @@ export function formatFinding(f: Finding): string {
 
 /** Path rules shared by tracked files and build output. `relPath` uses forward slashes. */
 export function pathFindings(relPath: string, reportPath = relPath): Finding[] {
-  const segments = relPath.split('/');
+  const segments = relPath.toLowerCase().split('/');
   const name = segments[segments.length - 1];
   const dirs = segments.slice(0, -1);
   const findings: Finding[] = [];
@@ -87,8 +89,9 @@ export function pathFindings(relPath: string, reportPath = relPath): Finding[] {
   if (dirs.includes('local-data')) add('local-data', 'local-data/');
   if (/\.(zst|jsonl)$/i.test(name) || /^events_.*\.json/i.test(name)) add('raw-data-file', name);
   if (/^(drafts|recall-at-10|reference-audit)\.json$/i.test(name)) add('local-report', name);
-  const dataDir = dirs.find((d) => d === 'meta' || d === 'lol');
+  const dataDir = dirs.find((d) => DATA_DIRECTORIES.has(d));
   if (dataDir) add('data-dir', `${dataDir}/`);
+  if (DATA_METADATA.has(name)) add('data-metadata', name);
   if (/^\.env/i.test(name)) add('env-file', name);
   return findings;
 }

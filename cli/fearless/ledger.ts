@@ -1,6 +1,7 @@
+import { draftRecoveryNotes } from './draft-recovery.ts';
 import { onPatch, playerKey, type PlayerHistory } from './history.ts';
 import { championKey, type LockSource } from './rules.ts';
-import type { GameDraft, MetaTeam, Side } from './types.ts';
+import type { DraftAction, GameDraft, MetaTeam, Side } from './types.ts';
 
 /**
  * Series ledger: what is left for each team before Game N of a hard-Fearless series.
@@ -34,10 +35,10 @@ export interface LedgerOptions {
   limit?: number;
 }
 
-export interface BoardBan { slot: number; champion: string; phase: 1 | 2 }
+export interface BoardBan { slot: number; champion: string; phase?: 1 | 2; source?: DraftAction['source'] }
 export interface BoardPick { slot: number; champion: string; player?: string; role?: Role }
 export interface BoardTeam { teamId: string; teamName: string; side?: Side; bans: BoardBan[]; picks: BoardPick[] }
-export interface BoardGame { gameNumber: number; patch?: string; winnerTeamId?: string; teams: BoardTeam[] }
+export interface BoardGame { gameNumber: number; patch?: string; winnerTeamId?: string; teams: BoardTeam[]; draftNotes?: string[] }
 
 export interface PoolEntry {
   champion: string;
@@ -199,12 +200,17 @@ function buildBoard(games: GameDraft[], roles: LedgerOptions['roles']): BoardGam
     const teams = game.teams.map((team) => {
       const actions = game.actions.filter((action) => action.teamId === team.id);
       const bans = actions.filter((action) => action.kind === 'ban')
-        .map((action): BoardBan => ({ slot: action.slot, champion: action.champion, phase: action.slot <= 6 ? 1 : 2 }));
+        .map((action): BoardBan => ({
+          slot: action.slot, champion: action.champion,
+          ...(!game.banOrderDisputed && { phase: action.slot <= 6 ? 1 : 2 }),
+          ...(action.source && { source: action.source }),
+        }));
       const picks = actions.filter((action) => action.kind === 'pick')
         .map((action): BoardPick => ({ slot: action.slot, champion: action.champion, player: action.player, role: roleOf(roles, action.player) }));
       return { teamId: team.id, teamName: team.name, side: team.side, bans, picks };
     });
-    return { gameNumber: game.gameNumber, patch: game.patch, winnerTeamId: game.winnerTeamId, teams };
+    const draftNotes = draftRecoveryNotes(game);
+    return { gameNumber: game.gameNumber, patch: game.patch, winnerTeamId: game.winnerTeamId, teams, ...(draftNotes && { draftNotes }) };
   });
 }
 
@@ -252,7 +258,7 @@ function buildBanPressure(games: GameDraft[], input: LedgerInput, lockouts: Map<
         games: [], firstPhaseGames: [], repeated: false, locked: lockouts.has(championKey(action.champion)),
       };
       if (!entry.games.includes(game.gameNumber)) entry.games.push(game.gameNumber);
-      if (action.slot <= 6 && !entry.firstPhaseGames.includes(game.gameNumber)) entry.firstPhaseGames.push(game.gameNumber);
+      if (!game.banOrderDisputed && action.slot <= 6 && !entry.firstPhaseGames.includes(game.gameNumber)) entry.firstPhaseGames.push(game.gameNumber);
       entry.repeated = entry.games.length > 1;
       byKey.set(key, entry);
     }

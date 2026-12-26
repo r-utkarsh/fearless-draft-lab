@@ -109,13 +109,14 @@ function BanPanel({ ledger, canAdd, addBan }: {
     <section className="ledger-team" aria-labelledby={id + '-pressure'}>
       <header className="ledger-team-heading"><h3 id={id + '-pressure'}>{opponent.team.name} ban pressure</h3></header>
       <p className="ledger-note">Observed bans across {ledger.board.length} earlier {ledger.board.length === 1 ? 'game' : 'games'}. First-phase bans are marked separately.</p>
+      {ledger.board.some((game) => game.draftNotes?.length) && <p className="ledger-note">Counts use the available ban records. First-phase counts require confirmed phase information. See Earlier drafts for source notes.</p>}
       {!repeated.length && <p className="ledger-note">{shown.length ? 'No bans repeated. Showing earlier bans.' : 'No opponent bans recorded yet.'}</p>}
       <ul className="ledger-ban-list">
         {shown.map((entry) => (
           <li key={entry.champion}>
             <div><strong>{entry.champion}</strong><span className="ledger-count">{entry.games.length}/{ledger.board.length} games</span></div>
             <p>Banned in {entry.games.map((game) => 'G' + game).join(', ')}{entry.locked ? ' · Already locked' : ''}</p>
-            <p>First phase · {entry.firstPhaseGames.length ? entry.firstPhaseGames.map((game) => 'G' + game).join(', ') : 'none'}</p>
+            <p>First phase · {entry.firstPhaseGames.length ? entry.firstPhaseGames.map((game) => 'G' + game).join(', ') : 'none confirmed'}</p>
             {entry.target && <p>{entry.target.player} played it in {entry.target.count}/{entry.target.games} prior games.</p>}
           </li>
         ))}
@@ -149,6 +150,7 @@ function SeriesBoard({ ledger }: { ledger: Ledger }) {
       {ledger.board.map((game) => (
         <section className="ledger-team board-game" key={game.gameNumber}>
           <header className="ledger-team-heading"><h3>Game {game.gameNumber}</h3>{game.patch && <span>Patch {game.patch}</span>}</header>
+          {game.draftNotes?.map((note) => <p className="ledger-note" key={note}>{note}</p>)}
           {game.teams.map((team) => (
             <div className="board-team" key={team.teamId}>
               <h4>{team.teamName}</h4>
@@ -158,7 +160,10 @@ function SeriesBoard({ ledger }: { ledger: Ledger }) {
               {team.bans.length > 0 && <details className="board-bans">
                 <summary>Bans · {team.bans.length}</summary>
                 <ul>{team.bans.map((ban) => <li key={ban.slot}>
-                  <span className="ledger-count">{ban.slot}</span><strong>{ban.champion}</strong><small>Phase {ban.phase}</small>
+                  <span className="ledger-count">{ban.slot}</span><strong>{ban.champion}</strong>
+                  <small>{ban.phase ? 'Phase ' + ban.phase : 'Phase unconfirmed'}
+                    {ban.source && (ban.source === 'grid-start-snapshot' ? ' · GRID snapshot' : ' · Independent record')}
+                  </small>
                 </li>)}</ul>
               </details>}
             </div>

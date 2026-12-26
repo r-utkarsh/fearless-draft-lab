@@ -138,10 +138,11 @@ const verdicts = {
 } as const
 
 function DraftTeams({ data }: { data: RecordedComparison }) {
+  const firstPickTeam = data.actions.find(({ kind }) => kind === 'pick')?.teamName
   const teams = [...new Set(data.actions.map(({ teamName }) => teamName))]
     .map((name) => {
       const actions = data.actions.filter(({ teamName }) => teamName === name)
-      return { name, actions, side: actions[0].metaSide, first: actions.some(({ slot }) => slot === 1) }
+      return { name, actions, side: actions[0].metaSide, first: name === firstPickTeam }
     })
     .sort((a, b) => Number(b.side === 'blue') - Number(a.side === 'blue'))
   const decisiveBans = new Set([...data.repairs, ...data.plans]
@@ -159,11 +160,12 @@ function DraftTeams({ data }: { data: RecordedComparison }) {
       </header>
       <h4>Bans</h4>
       <ul className="draft-bans">
-        {actions.filter(({ kind }) => kind === 'ban').map(({ slot, champion }) => (
+        {actions.filter(({ kind }) => kind === 'ban').map(({ slot, champion, source }) => (
           <li key={slot} className={isReference(slot) || freedBans.has(slot) ? 'reference-row' : decisiveBans.has(slot) ? 'decisive-ban' : undefined}>
             <span className="draft-slot">{slot}</span>{champion}
             {isReference(slot) && <span className="draft-reference">Reference only</span>}
             {freedBans.has(slot) && <span className="draft-reference">Freed ban</span>}
+            {source && <span className="draft-reference">{source === 'grid-start-snapshot' ? 'GRID snapshot' : 'Independent record'}</span>}
           </li>
         ))}
       </ul>
@@ -235,6 +237,7 @@ export function RecordedView({ data, blind, target, team }: { data: RecordedComp
         <section className="panel draft" aria-labelledby="draft-title">
           <h2 id="draft-title">Recorded Game {target}</h2>
           <p className="draft-intro">Slot numbers show the order the draft was played in.</p>
+          {data.draftNotes?.map((note) => <p className="draft-intro" key={note}>{note}</p>)}
           <DraftTeams data={data} />
         </section>
       </div>

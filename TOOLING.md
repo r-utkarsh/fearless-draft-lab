@@ -17,6 +17,6 @@ The scanner checks tracked and unignored source files and the Pages build. With 
 
 ## GitHub Pages
 
-The clean submission repository uses the `/fearless-draft-lab/` Pages base path. The Actions workflow builds and verifies the fictional artifact in its test job before packaging it. To enable automated releases, set the Pages source to **GitHub Actions** and the repository variable `ENABLE_PAGES_DEPLOY` to `true`. A successful check on `master` then publishes `dist-pages`, and a separate job runs the desktop and mobile tests against the deployed URL. Pull requests run checks with read-only permissions.
+The public submission uses the `/fearless-draft-lab/` Pages base path and the clean `master` history. The Actions workflow builds and verifies the fictional artifact in its test job before packaging it. To enable automated releases, set the Pages source to **GitHub Actions** and the repository variable `ENABLE_PAGES_DEPLOY` to `true`. A successful check on `master` then publishes `dist-pages`, and a separate job runs the desktop and mobile tests against the deployed URL. Pull requests run checks with read-only permissions. [Public source repository](https://github.com/r-utkarsh/fearless-draft-lab)
 
 To run the published checks locally, set `FEARLESS_PAGES_URL` to the deployed URL before calling `npm.cmd run test:browser`. The local-server test is skipped for that run. [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
